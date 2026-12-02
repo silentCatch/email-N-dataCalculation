@@ -12,7 +12,8 @@ import {
   tryFetchPublicGoogleCsv,
 } from './google-sheets.js';
 
-initPage({ active: 'data-calculation', base: '../' });
+const pageBase = document.body?.dataset.base ?? (location.pathname.includes('/tools/') ? '../' : '');
+initPage({ active: 'data-calculation', base: pageBase });
 
 const MIN_SOURCES = 2;
 const MAX_SOURCES = 12;

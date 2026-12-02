@@ -2,17 +2,190 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none';">
-  <meta http-equiv="refresh" content="0; url=tools/data-calculation.html">
-  <title>Redirecting to Data Calculation…</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com https://accounts.google.com https://docs.google.com https://*.googleusercontent.com; object-src 'none'; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none';">
+  <title>Data Calculation — Compare 2–12 Excel &amp; Google Sheets</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg?v=6">
   <script src="assets/js/theme-boot.js"></script>
   <link rel="stylesheet" href="assets/css/app.css">
-  <script type="module" src="assets/js/index.js"></script>
+  <link rel="stylesheet" href="assets/css/data-calculation.css">
+  <script type="module" src="assets/js/data-calculation.js"></script>
 </head>
-<body class="brand-dark">
+<body class="brand-dark" data-base="">
   <main class="page page--calc">
-    <p class="hint">Redirecting to <a href="tools/data-calculation.html">Data Calculation</a>…</p>
+    <div class="calc-head">
+      <div class="calc-head__left">
+        <div class="page-head__eyebrow">
+          <span class="badge badge--accent">DATA CALCULATION</span>
+          <span class="hint">2 to 12 Spreadsheets &middot; Excel (.xlsx / .csv) &amp; Google Sheets</span>
+        </div>
+        <h1>Data Calculation</h1>
+        <p class="calc-head__sub">Load 2 to 12 Excel files, CSVs, or Google Spreadsheets, choose each sheet&rsquo;s tab and compare column, apply conditions, and inspect every match, mismatch, or numeric diff in one table.</p>
+      </div>
+      <div class="calc-head__actions">
+        <button class="btn btn--sm" type="button" id="dc-sample-btn" title="Load a 3-sheet comparison demo">Load 3-Sheet Demo</button>
+        <button class="btn btn--sm" type="button" id="dc-google-auth-btn" title="Connect Google to read private or shared Google Spreadsheets">Connect Google</button>
+        <button class="btn btn--sm btn--danger" type="button" id="dc-reset-btn">Reset All</button>
+      </div>
+    </div>
+
+    <!-- 1. Sources Grid (2 default, up to 12 max) -->
+    <section class="card calc-section" aria-labelledby="dc-sources-title">
+      <div class="card__head calc-section__head">
+        <div class="row gap-2 align-center">
+          <span class="card__title" id="dc-sources-title">
+            <span class="card__step">1</span>
+            Sheets &amp; Excel Sources
+          </span>
+          <span class="badge" id="dc-source-count">2 / 12 Sources</span>
+        </div>
+        <div class="row gap-2 align-center">
+          <button class="btn btn--sm btn--primary" type="button" id="dc-add-source-btn">+ Add More File / Sheet</button>
+        </div>
+      </div>
+      <div class="card__body">
+        <div class="dc-sources-grid" id="dc-sources-grid"></div>
+      </div>
+    </section>
+
+    <!-- 2. Compare Conditions & Calculate Bar -->
+    <section class="card calc-section calc-cond-card" aria-labelledby="dc-cond-title">
+      <div class="card__head calc-section__head">
+        <div class="row gap-2 align-center">
+          <span class="card__title" id="dc-cond-title">
+            <span class="card__step">2</span>
+            Compare Conditions &amp; Calculation Rules
+          </span>
+        </div>
+        <span class="hint" id="dc-ready-hint">Load at least 2 sources and pick their compare columns</span>
+      </div>
+      <div class="card__body dc-cond-body">
+        <div class="dc-presets-row">
+          <div class="dc-field">
+            <label class="label" for="dc-preset">Formula / Compare Preset</label>
+            <select class="select" id="dc-preset">
+              <option value="all-union">Custom Multi-Sheet Compare (All Rows)</option>
+              <option value="vlookup">VLOOKUP — Lookup S1 Key &amp; Fetch Columns from S2..N</option>
+              <option value="hlookup">HLOOKUP — Horizontal / Transposed Sheet Compare</option>
+              <option value="status-check">Status Check (Completed / Pending)</option>
+              <option value="email-match">Email Match &amp; Reconciliation (Case-Insensitive)</option>
+              <option value="date-match">Date Match &amp; Normalize (YYYY-MM-DD / DD-MM-YYYY)</option>
+              <option value="amount-diff">Amount / Price Reconciliation (Sum &amp; Diff Calc)</option>
+              <option value="only-missing">Missing / Gap Finder (Only in S1 / Unmatched)</option>
+              <option value="duplicates">Duplicate Key Finder (Inside &amp; Across Sheets)</option>
+            </select>
+          </div>
+
+          <div class="dc-field">
+            <label class="label" for="dc-result-format">Result Column Format</label>
+            <select class="select" id="dc-result-format">
+              <option value="match-mismatch">Match / Mismatch</option>
+              <option value="completed-pending">Completed / Pending</option>
+              <option value="true-false">TRUE / FALSE</option>
+              <option value="yes-no">Yes / No</option>
+              <option value="found-missing">Found / Not Found</option>
+              <option value="detailed">Detailed (Matched All / Partial / Only in S1)</option>
+              <option value="custom">Custom Labels…</option>
+            </select>
+          </div>
+
+          <div class="dc-field dc-custom-labels" id="dc-custom-labels" hidden>
+            <label class="label" for="dc-custom-pass">Match / Miss Labels</label>
+            <div class="dc-custom-labels__pair">
+              <input class="input" id="dc-custom-pass" type="text" value="Matched" placeholder="When matched" aria-label="Matched label">
+              <input class="input" id="dc-custom-fail" type="text" value="Pending" placeholder="When unmatched" aria-label="Unmatched label">
+            </div>
+          </div>
+        </div>
+
+        <div class="dc-formula-hint" id="dc-formula-hint"></div>
+
+        <div class="dc-cond-grid">
+          <div class="dc-field">
+            <label class="label" for="dc-condition">Compare Condition</label>
+            <select class="select" id="dc-condition">
+              <option value="all-union">All Rows / Full Comparison (Union across all sources)</option>
+              <option value="match-all">Matched in All Sources (Intersection)</option>
+              <option value="missing-any">Missing / Partial (Not present in all sources)</option>
+              <option value="only-s1">Only in Source 1 (Missing from Sources 2..N)</option>
+              <option value="vlookup-s1">VLOOKUP Left Join (Keep All Source 1 Rows + Lookup S2..N)</option>
+              <option value="value-diff">Value / Numeric Diff Mismatch (Same Key, Different Values)</option>
+              <option value="duplicates">Duplicates Found Inside Sources</option>
+            </select>
+          </div>
+
+          <div class="dc-field">
+            <label class="label" for="dc-calc-col">Value / Calc Column to Compare (Optional)</label>
+            <input class="input" id="dc-calc-col" type="text" list="dc-shared-cols-list" placeholder="Auto or e.g. Amount, Price, Status, Date" autocomplete="off">
+            <datalist id="dc-shared-cols-list"></datalist>
+          </div>
+
+          <div class="dc-field dc-field--checks">
+            <span class="label">Matching Rules</span>
+            <div class="dc-check-row">
+              <label class="check"><input type="checkbox" id="dc-opt-ignore-case" checked> <span>Ignore Case</span></label>
+              <label class="check"><input type="checkbox" id="dc-opt-trim" checked> <span>Trim Spaces</span></label>
+              <label class="check"><input type="checkbox" id="dc-opt-num-eq"> <span>Numeric (001 = 1)</span></label>
+              <label class="check"><input type="checkbox" id="dc-opt-date-norm"> <span>Normalize Dates</span></label>
+              <label class="check"><input type="checkbox" id="dc-opt-horizontal"> <span>HLOOKUP Transpose</span></label>
+            </div>
+          </div>
+
+          <div class="dc-field dc-field--cta">
+            <button class="btn btn--primary dc-compare-btn" type="button" id="dc-compare-btn">Compare Now</button>
+          </div>
+        </div>
+        <div class="alert alert--error mt-2" id="dc-compare-error" hidden></div>
+      </div>
+    </section>
+
+    <!-- 3. Bottom Results Table View -->
+    <section class="card calc-section calc-results-card" id="dc-results-section" aria-labelledby="dc-results-title">
+      <div class="card__head calc-section__head dc-results-head">
+        <div class="row gap-2 align-center">
+          <span class="card__title" id="dc-results-title">
+            <span class="card__step">3</span>
+            Comparison Result Table
+          </span>
+          <span class="badge" id="dc-result-count">0 rows</span>
+        </div>
+
+        <div class="dc-results-toolbar">
+          <div class="dc-show-cols-wrap" title="Choose which columns to display in the table">
+            <span class="dc-toolbar-label">Show Columns:</span>
+            <div id="dc-show-cols-mount" class="ms--compact"></div>
+          </div>
+          <input class="input input--sm dc-search-input" id="dc-result-search" type="search" placeholder="Search results..." autocomplete="off">
+          <select class="select select--sm dc-filter-select" id="dc-status-filter" aria-label="Filter by match status">
+            <option value="all">All Statuses</option>
+            <option value="matched-all">Matched All</option>
+            <option value="partial">Partial Match</option>
+            <option value="only-one">Single Source Only</option>
+            <option value="diff">Value Diff</option>
+            <option value="dup">Has Duplicates</option>
+          </select>
+          <button class="btn btn--sm" type="button" id="dc-copy-btn" disabled>Copy TSV</button>
+          <button class="btn btn--sm" type="button" id="dc-export-csv-btn" disabled>CSV</button>
+          <button class="btn btn--sm btn--primary" type="button" id="dc-export-xlsx-btn" disabled>Excel (.xlsx)</button>
+        </div>
+      </div>
+
+      <div class="card__body dc-results-body">
+        <div class="dc-stats-strip" id="dc-stats-strip" hidden></div>
+
+        <div class="dc-empty-state" id="dc-empty-state">
+          <p class="dc-empty-state__title">Ready to Compare</p>
+          <p class="hint">Upload Excel/CSV files or paste Google Spreadsheet URLs above, confirm each sheet&rsquo;s tab and compare column, then click <strong>Compare Now</strong> (or try <strong>Load 3-Sheet Demo</strong>).</p>
+        </div>
+
+        <div class="dc-table-wrap" id="dc-table-wrap" hidden>
+          <table class="data dc-table" id="dc-result-table">
+            <thead id="dc-result-thead"></thead>
+            <tbody id="dc-result-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 </body>
 </html>

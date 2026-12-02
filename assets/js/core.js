@@ -132,7 +132,7 @@ function openThemeContextMenu(x, y, onThemeChanged, base = '') {
     el('div', { class: 'theme-dropdown-menu__divider' }),
     el('a', {
       class: 'theme-dropdown-menu__item',
-      href: `${base}tools/data-calculation.html`,
+      href: '/',
     }, [
       el('span', { class: 'theme-dropdown-menu__icon' }, [icon('sliders', 15)]),
       el('span', { class: 'theme-dropdown-menu__label', text: 'Data Calculation' }),
@@ -200,7 +200,7 @@ function themeToggle(base = '') {
 export const HOME_URL = 'https://cutcompress.com/index-nuron';
 
 export const TOOLS = [
-  { id: 'data-calculation', href: 'data-calculation.html', name: 'Data Calculation', icon: 'compare', tagline: 'Compare 2–12 sheets & Excel', more: true },
+  { id: 'data-calculation', href: '/', name: 'Data Calculation', icon: 'compare', tagline: 'Compare 2–12 sheets & Excel', more: true },
   { id: 'column-extractor', href: 'https://cutcompress.com/tools/column-extractor', name: 'Column Extractor', icon: 'table', tagline: 'Table code → custom columns', more: true },
   { id: 'comma-separator', href: 'https://cutcompress.com/tools/comma-separator', name: 'Comma Separator', icon: 'split', tagline: 'List → delimited string' },
   { id: 'json-formatter', href: 'https://cutcompress.com/tools/json-formatter', name: 'JSON Formatter', icon: 'sliders', tagline: 'Format · validate · minify' },
