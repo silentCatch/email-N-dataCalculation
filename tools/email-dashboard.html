@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' https: data:; connect-src 'self' https://www.googleapis.com https://gmail.googleapis.com https://accounts.google.com https://*.googleusercontent.com; object-src 'none'; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none';">
+  <title>Email Dashboard — Gmail Analytics, Org Counts &amp; Reply Context</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg?v=6">
+  <script src="../assets/js/theme-boot.js"></script>
+  <link rel="stylesheet" href="../assets/css/app.css">
+  <link rel="stylesheet" href="../assets/css/email-dashboard.css">
+  <script type="module" src="../assets/js/email-dashboard.js"></script>
+</head>
+<body class="brand-dark" data-base="../">
+  <main class="page page--email">
+    <header class="ed-head">
+      <div class="ed-head__left">
+        <div class="page-head__eyebrow">
+          <span class="badge badge--accent">EMAIL DASHBOARD</span>
+          <span class="ed-live-pill" id="ed-live-pill">
+            <span class="ed-live-dot" id="ed-live-dot"></span>
+            <span id="ed-mode-label">DEMO INBOX</span>
+          </span>
+          <span class="hint" id="ed-sync-status">Ready · Interactive demo loaded</span>
+        </div>
+        <h1>Email &amp; Reply Intelligence Dashboard</h1>
+        <p class="ed-head__sub">Connect your Gmail to inspect total, read &amp; unread counts, sender organisation breakdowns, CC recipients, attachments, message body, and full reply context in real time.</p>
+      </div>
+
+      <div class="ed-head__actions">
+        <button class="btn btn--primary" type="button" id="ed-gmail-auth-btn" title="Connect your Gmail account with Google OAuth">Connect your Gmail</button>
+        <button class="btn btn--sm" type="button" id="ed-demo-btn" title="Reload sample demo inbox">Load Demo Inbox</button>
+        <button class="btn btn--sm" type="button" id="ed-simulate-btn" title="Simulate a live incoming email or reply update">+ Live Event</button>
+        <label class="ed-live-toggle" title="Toggle real-time updates">
+          <input type="checkbox" id="ed-auto-sync" checked>
+          <span>Real-Time</span>
+        </label>
+        <select class="select select--sm ed-interval-select" id="ed-sync-interval" aria-label="Real-time refresh interval">
+          <option value="10">10s</option>
+          <option value="15" selected>15s</option>
+          <option value="30">30s</option>
+          <option value="60">60s</option>
+        </select>
+        <button class="btn btn--sm" type="button" id="ed-sync-now-btn" title="Sync latest emails now">Sync Now</button>
+        <button class="btn btn--sm" type="button" id="ed-export-csv-btn">Export CSV</button>
+        <button class="btn btn--sm btn--primary" type="button" id="ed-export-xlsx-btn">Excel (.xlsx)</button>
+      </div>
+    </header>
+
+    <div class="alert alert--error" id="ed-error-banner" hidden></div>
+
+    <!-- 1. KPI Cards -->
+    <section class="ed-kpi-grid" aria-label="Email metrics summary">
+      <button class="ed-kpi-card is-active" type="button" data-kpi-filter="all" id="ed-kpi-total-card">
+        <span class="ed-kpi-card__label">Total Emails</span>
+        <strong class="ed-kpi-card__value" id="ed-kpi-total">0</strong>
+        <span class="ed-kpi-card__meta" id="ed-kpi-total-meta">Synced threads</span>
+      </button>
+      <button class="ed-kpi-card ed-kpi-card--warn" type="button" data-kpi-filter="unread" id="ed-kpi-unread-card">
+        <span class="ed-kpi-card__label">Unread</span>
+        <strong class="ed-kpi-card__value" id="ed-kpi-unread">0</strong>
+        <span class="ed-kpi-card__meta" id="ed-kpi-unread-meta">0% of inbox</span>
+      </button>
+      <button class="ed-kpi-card ed-kpi-card--success" type="button" data-kpi-filter="read" id="ed-kpi-read-card">
+        <span class="ed-kpi-card__label">Read</span>
+        <strong class="ed-kpi-card__value" id="ed-kpi-read">0</strong>
+        <span class="ed-kpi-card__meta" id="ed-kpi-read-meta">0% opened</span>
+      </button>
+      <button class="ed-kpi-card ed-kpi-card--accent" type="button" data-kpi-filter="replied" id="ed-kpi-replies-card">
+        <span class="ed-kpi-card__label">Replies Sent</span>
+        <strong class="ed-kpi-card__value" id="ed-kpi-replies">0</strong>
+        <span class="ed-kpi-card__meta" id="ed-kpi-replies-meta">0 threads replied</span>
+      </button>
+      <div class="ed-kpi-card ed-kpi-card--static">
+        <span class="ed-kpi-card__label">Sender Organisations</span>
+        <strong class="ed-kpi-card__value" id="ed-kpi-orgs">0</strong>
+        <span class="ed-kpi-card__meta" id="ed-kpi-orgs-meta">Unique domains</span>
+      </div>
+      <button class="ed-kpi-card ed-kpi-card--info" type="button" data-kpi-filter="attachments" id="ed-kpi-attach-card">
+        <span class="ed-kpi-card__label">With Attachments</span>
+        <strong class="ed-kpi-card__value" id="ed-kpi-attach">0</strong>
+        <span class="ed-kpi-card__meta" id="ed-kpi-attach-meta">0 total files</span>
+      </button>
+    </section>
+
+    <!-- 2. Sender Organisation-wise Count + Real-Time Feed -->
+    <section class="ed-analytics-grid">
+      <div class="card ed-org-card">
+        <div class="card__head">
+          <span class="card__title">
+            <span class="card__step">1</span>
+            Sender Organisation-wise Count
+          </span>
+          <div class="row gap-2 align-center">
+            <input class="input input--sm ed-org-search" id="ed-org-search" type="search" placeholder="Filter organisations..." autocomplete="off">
+            <button class="btn btn--xs" type="button" id="ed-clear-org-btn" hidden>All Orgs</button>
+          </div>
+        </div>
+        <div class="card__body ed-org-body" id="ed-org-list"></div>
+      </div>
+
+      <div class="card ed-feed-card">
+        <div class="card__head">
+          <span class="card__title">
+            <span class="card__step">2</span>
+            Real-Time Updates &amp; Reply Stream
+          </span>
+          <span class="badge" id="ed-feed-count">0 events</span>
+        </div>
+        <div class="card__body ed-feed-body" id="ed-live-feed"></div>
+      </div>
+    </section>
+
+    <!-- 3. Full Table View -->
+    <section class="card ed-table-card" aria-labelledby="ed-table-title">
+      <div class="card__head ed-table-head">
+        <div class="row gap-2 align-center">
+          <span class="card__title" id="ed-table-title">
+            <span class="card__step">3</span>
+            Inbox Emails &amp; Reply Context Table
+          </span>
+          <span class="badge" id="ed-table-count">0 rows</span>
+          <button class="badge badge--accent ed-org-filter-chip" type="button" id="ed-active-org-pill" hidden></button>
+        </div>
+
+        <div class="ed-toolbar">
+          <div class="ed-show-cols-wrap" title="Choose which columns to display">
+            <span class="ed-toolbar-label">Columns:</span>
+            <div id="ed-show-cols-mount" class="ms--compact"></div>
+          </div>
+          <input class="input input--sm ed-search-input" id="ed-search-input" type="search" placeholder="Search sender, org, links, PAN, txn, user ID..." autocomplete="off">
+          <select class="select select--sm ed-filter-select" id="ed-read-filter" aria-label="Filter by read status">
+            <option value="all">All Status</option>
+            <option value="unread">Unread Only</option>
+            <option value="read">Read Only</option>
+          </select>
+          <select class="select select--sm ed-filter-select" id="ed-reply-filter" aria-label="Filter by reply status">
+            <option value="all">All Replies</option>
+            <option value="replied">Has Reply</option>
+            <option value="unreplied">No Reply Yet</option>
+          </select>
+          <select class="select select--sm ed-filter-select" id="ed-attach-filter" aria-label="Filter by attachment">
+            <option value="all">All Attachments</option>
+            <option value="with-files">Has Attachment</option>
+            <option value="no-files">No Attachment</option>
+          </select>
+          <select class="select select--sm ed-filter-select" id="ed-limit-select" aria-label="Gmail fetch count">
+            <option value="25">Fetch 25</option>
+            <option value="50" selected>Fetch 50</option>
+            <option value="100">Fetch 100</option>
+            <option value="200">Fetch 200</option>
+          </select>
+          <button class="btn btn--sm" type="button" id="ed-table-export-csv-btn">CSV</button>
+          <button class="btn btn--sm btn--primary" type="button" id="ed-table-export-xlsx-btn">Excel (.xlsx)</button>
+        </div>
+      </div>
+
+      <div class="card__body ed-table-body">
+        <div class="ed-empty-state" id="ed-empty-state" hidden>
+          <p class="ed-empty-state__title">No matching emails found</p>
+          <p class="hint">Try clearing your search or filters, or click <strong>Connect your Gmail</strong> / <strong>Load Demo Inbox</strong>.</p>
+        </div>
+
+        <div class="ed-table-wrap" id="ed-table-wrap">
+          <table class="ed-table" id="ed-table">
+            <thead id="ed-thead"></thead>
+            <tbody id="ed-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Thread & Reply Context Detail Drawer -->
+  <div class="ed-drawer-backdrop" id="ed-drawer-backdrop" hidden></div>
+  <aside class="ed-drawer" id="ed-drawer" aria-hidden="true" aria-labelledby="ed-drawer-subject" hidden>
+    <div class="ed-drawer__head">
+      <div class="ed-drawer__head-meta">
+        <span class="badge badge--accent" id="ed-drawer-org">Organisation</span>
+        <span class="badge" id="ed-drawer-status">Unread</span>
+        <span class="badge" id="ed-drawer-replies-badge">0 Replies</span>
+      </div>
+      <div class="row gap-2 align-center">
+        <button class="btn btn--sm" type="button" id="ed-drawer-download-html" title="Download this email as an HTML file">Download HTML</button>
+        <button class="btn btn--sm btn--primary" type="button" id="ed-drawer-export-xlsx" title="Export this email &amp; extracted data to Excel">Export Excel</button>
+        <button class="btn btn--sm" type="button" id="ed-drawer-expand" title="Toggle wider email preview">Expand</button>
+        <button class="btn btn--sm" type="button" id="ed-drawer-close" aria-label="Close detail panel">Close</button>
+      </div>
+    </div>
+    <div class="ed-drawer__body" id="ed-drawer-body">
+      <div class="ed-drawer__sender-hero">
+        <div class="ed-drawer__avatar" id="ed-drawer-avatar" aria-hidden="true">?</div>
+        <div class="ed-drawer__sender-info">
+          <h2 class="ed-drawer__subject" id="ed-drawer-subject"></h2>
+          <div class="ed-drawer__sender-sub" id="ed-drawer-sender-sub"></div>
+        </div>
+      </div>
+      <div class="ed-drawer__meta-grid" id="ed-drawer-meta"></div>
+      <div class="ed-drawer__section" id="ed-drawer-attachments-sec" hidden>
+        <h3>Attachments</h3>
+        <div class="ed-drawer__attachments" id="ed-drawer-attachments"></div>
+      </div>
+      <div class="ed-drawer__section" id="ed-drawer-entities-sec" hidden>
+        <h3>Links &amp; Extracted Details (IDs · Docs · Bank · Credentials)</h3>
+        <div class="ed-drawer__extracted-wrap">
+          <div class="ed-drawer__extracted-col" id="ed-drawer-links-wrap" hidden>
+            <div class="ed-drawer__sublabel">Links Inside Mail</div>
+            <div class="ed-links-list" id="ed-drawer-links-list"></div>
+          </div>
+          <div class="ed-drawer__extracted-col" id="ed-drawer-ents-wrap" hidden>
+            <div class="ed-drawer__sublabel">Extracted IDs, Docs, Bank &amp; Auth (Click to Copy)</div>
+            <div class="ed-entities-list" id="ed-drawer-entities-list"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ed-drawer__section">
+        <div class="ed-drawer__section-head">
+          <h3>Inside Mail</h3>
+          <div class="row gap-2 align-center">
+            <button class="btn btn--xs is-active" type="button" id="ed-height-toggle-btn" title="Switch between Full Height (auto-sized) and Scroll Box">Full Height</button>
+            <div class="ed-view-tabs" role="tablist" aria-label="Email preview format">
+              <button class="ed-view-tab is-active" type="button" id="ed-view-rich-btn" role="tab" aria-selected="true">Rich Template</button>
+              <button class="ed-view-tab" type="button" id="ed-view-plain-btn" role="tab" aria-selected="false">Plain Text</button>
+            </div>
+          </div>
+        </div>
+        <div class="ed-mail-canvas" id="ed-mail-canvas">
+          <iframe class="ed-mail-frame" id="ed-drawer-mail-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Original Email Template Preview"></iframe>
+        </div>
+        <div class="ed-drawer__mail-box" id="ed-drawer-mail-body" hidden></div>
+      </div>
+      <div class="ed-drawer__section">
+        <h3>Reply Context &amp; Sent Replies</h3>
+        <div class="ed-drawer__replies" id="ed-drawer-replies"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Big Centered Detail Popup Modal -->
+  <div class="ed-modal-backdrop" id="ed-modal-backdrop" hidden></div>
+  <div class="ed-modal" id="ed-modal" role="dialog" aria-modal="true" aria-labelledby="ed-modal-title" hidden>
+    <div class="ed-modal__head">
+      <div class="ed-modal__head-info">
+        <span class="badge badge--accent" id="ed-modal-eyebrow">Details</span>
+        <h2 class="ed-modal__title" id="ed-modal-title">Email Details</h2>
+      </div>
+      <div class="row gap-2 align-center">
+        <button class="btn btn--sm" type="button" id="ed-modal-copy-all">Copy All</button>
+        <button class="btn btn--sm" type="button" id="ed-modal-close">Close</button>
+      </div>
+    </div>
+    <div class="ed-modal__sub" id="ed-modal-sub"></div>
+    <div class="ed-modal__body" id="ed-modal-body"></div>
+  </div>
+</body>
+</html>

@@ -1951,16 +1951,82 @@ ${table ? '<Override PartName="/xl/tables/table1.xml" ContentType="application/v
 }
 ```
 
-### 3.6 `assets/js/google-sheets.js` (Google Sheets Reader Extract for New Repo)
+### 3.6 `assets/js/config.js` & `assets/js/google-sheets.js` (Encrypted OAuth Config + Google Sheets Reader)
+
+#### `assets/js/config.js`
 
 ```js
-// Set your own Google Cloud OAuth Web Client ID in the new repo:
-const GOOGLE_CLIENT_ID = 'YOUR_CLIENT_ID.apps.googleusercontent.com';
+/**
+ * Encrypted Google OAuth Client ID (PBKDF2 SHA-256 + AES-256-GCM).
+ * Resolved automatically in memory when a user clicks Connect with Google.
+ * Each visitor signs in with their own Google account and reads/saves from
+ * their own Google Drive / Google Sheets.
+ */
+const GOOGLE_CLIENT_RE = /^[\w-]+\.apps\.googleusercontent\.com$/;
+const OAUTH_KEY_PARTS = ['02', '05'];
+
+export const ENCRYPTED_GOOGLE_CLIENT_ID = {
+  v: 1,
+  salt: 'Rji5MhG6HefNGSMRi4Bp/Q==',
+  iv: 'jeUQsbl5lbH00k0N',
+  ct: 'kObW7vuDZKwvZLG81CxUrXOmBwrppwk1Q6qSjp8WaIIGToTUDyWpoxh5T04iPz0dH7WR0k73t1yVCP2nLTAwL9O5Mwr5ut161N/ziJmSVn3iqpqV4+lG8Q==',
+};
+
+let resolvedClientId = '';
+const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+export async function resolveGoogleClientId() {
+  if (resolvedClientId) return resolvedClientId;
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Web Crypto API is unavailable in this browser.');
+  }
+  const enc = new TextEncoder();
+  const keyMat = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(OAUTH_KEY_PARTS.join('')),
+    'PBKDF2',
+    false,
+    ['deriveKey'],
+  );
+  const key = await crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: b64ToBytes(ENCRYPTED_GOOGLE_CLIENT_ID.salt),
+      iterations: 100000,
+      hash: 'SHA-256',
+    },
+    keyMat,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt'],
+  );
+  const plainBuf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64ToBytes(ENCRYPTED_GOOGLE_CLIENT_ID.iv) },
+    key,
+    b64ToBytes(ENCRYPTED_GOOGLE_CLIENT_ID.ct),
+  );
+  const clientId = new TextDecoder().decode(plainBuf).trim();
+  if (!GOOGLE_CLIENT_RE.test(clientId)) {
+    throw new Error('Invalid Google OAuth Client ID.');
+  }
+  resolvedClientId = clientId;
+  return clientId;
+}
+
+export const GOOGLE_CLIENT_ID = '';
+
+export const isGoogleConfigured = () =>
+  Boolean(ENCRYPTED_GOOGLE_CLIENT_ID?.ct && ENCRYPTED_GOOGLE_CLIENT_ID?.salt && ENCRYPTED_GOOGLE_CLIENT_ID?.iv);
+```
+
+#### `assets/js/google-sheets.js`
+
+```js
+import { isGoogleConfigured, resolveGoogleClientId } from './config.js';
+
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 const READ_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
-
-export const isGoogleConfigured = () => Boolean(GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_ID.startsWith('YOUR_'));
 
 let gisReady = null;
 function loadGis() {
@@ -1970,7 +2036,10 @@ function loadGis() {
     s.src = GIS_SRC;
     s.async = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Could not load Google Sign-In.'));
+    s.onerror = () => {
+      gisReady = null;
+      reject(new Error('Could not load Google Sign-In — check your connection.'));
+    };
     document.head.append(s);
   });
   return gisReady;
@@ -1996,16 +2065,21 @@ async function readAccessToken({ forcePrompt = false, allowPrompt = true } = {})
   if (!allowPrompt) {
     throw Object.assign(new Error('Connect with Google to read private or shared Spreadsheets.'), { code: 'AUTH_REQUIRED' });
   }
-  await loadGis();
+
+  const [clientId] = await Promise.all([resolveGoogleClientId(), loadGis()]);
   readTokenClient ??= google.accounts.oauth2.initTokenClient({
-    client_id: GOOGLE_CLIENT_ID,
+    client_id: clientId,
     scope: READ_SCOPE,
     callback: () => {},
   });
+
   return new Promise((resolve, reject) => {
     readTokenClient.callback = (resp) => {
       if (resp.error) return reject(new Error(resp.error_description || resp.error));
-      cachedReadToken = { access_token: resp.access_token, expires_at: Date.now() + (resp.expires_in ?? 3600) * 1000 };
+      cachedReadToken = {
+        access_token: resp.access_token,
+        expires_at: Date.now() + (resp.expires_in ?? 3600) * 1000,
+      };
       resolve(resp.access_token);
     };
     readTokenClient.error_callback = (err) => reject(new Error(err?.message || 'Google sign-in was cancelled.'));
@@ -2019,7 +2093,7 @@ export function getGoogleReadAuthState() {
 }
 
 export async function connectGoogleSheetsReader({ forcePrompt = false } = {}) {
-  if (!isGoogleConfigured()) throw new Error('Set GOOGLE_CLIENT_ID first.');
+  if (!isGoogleConfigured()) throw new Error('Google Sheets integration is not configured.');
   const token = await readAccessToken({ forcePrompt, allowPrompt: true });
   return { token, connected: true };
 }
@@ -3004,7 +3078,13 @@ ui.addSourceBtn?.addEventListener('click', () => {
 ui.sampleBtn?.addEventListener('click', loadThreeSheetDemo);
 ui.googleAuthBtn?.addEventListener('click', async () => {
   if (getGoogleReadAuthState().connected) { disconnectGoogleSheetsReader(); updateGoogleAuthButton(); toast('Disconnected from Google'); return; }
-  try { ui.googleAuthBtn.disabled = true; await connectGoogleSheetsReader({ forcePrompt: true }); toast('Connected to Google Sheets'); }
+  try {
+    ui.googleAuthBtn.disabled = true;
+    await connectGoogleSheetsReader({ forcePrompt: true });
+    toast('Connected to Google Sheets');
+    const pendingAuthSources = state.sources.filter((s) => s.needsGoogleAuth && s.url.trim());
+    for (const src of pendingAuthSources) await loadSourceUrl(src, { allowPrompt: false });
+  }
   catch (err) { toast(err?.message || 'Google sign-in cancelled.'); }
   finally { updateGoogleAuthButton(); }
 });
@@ -3060,6 +3140,7 @@ renderResultTable();
 
 1. Create folder structure:
    ```text
+   _headers                      (Cloudflare Pages COOP: same-origin-allow-popups + security headers)
    index.html
    tools/
      data-calculation.html
@@ -3071,6 +3152,7 @@ renderResultTable();
      js/
        theme-boot.js             (Part 2.1)
        core.js                   (Part 2.4 — exports $, el, icon, mountNav, initPage, toast, etc.)
+       config.js                 (Part 3.6 — encrypted OAuth client ID + resolveGoogleClientId)
        multiselect.js            (Part 3.3)
        xlsx-reader.js            (Part 3.4)
        xlsx.js                   (copy assets/js/xlsx.js from this repo for native .xlsx export)
@@ -3079,6 +3161,6 @@ renderResultTable();
    ```
 2. Update `TOOLS` inside `core.js` so `mainTools` (`!t.more`) and `More Tools` dropdown (`t.more`) point to your new repo's tool filenames/routes.
 3. For private Google Spreadsheets in the new repo:
-   - Replace `GOOGLE_CLIENT_ID` in `assets/js/google-sheets.js` with your Google Cloud OAuth Web Client ID, enable **Google Sheets API** in Google Cloud Console, and add your new domain/localhost to **Authorized JavaScript origins**.
+   - Use `assets/js/config.js` (or generate a new encrypted payload via `GOOGLE_AUTH_CONFIG_PORTABLE.md`), enable **Google Sheets API** in Google Cloud Console, and add your new domain/localhost to **Authorized JavaScript origins**.
    - Public Google Sheets ("Anyone with the link") work out of the box with **zero OAuth setup** via `tryFetchPublicGoogleCsv`.
 4. Ensure CSP `<meta>` on every HTML page includes `https://accounts.google.com` in `script-src`/`frame-src` and `https://sheets.googleapis.com https://docs.google.com https://*.googleusercontent.com` in `connect-src`.

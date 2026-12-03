@@ -1,10 +1,8 @@
-// Set your own Google Cloud OAuth Web Client ID in the new repo:
-const GOOGLE_CLIENT_ID = 'YOUR_CLIENT_ID.apps.googleusercontent.com';
+import { isGoogleConfigured, resolveGoogleClientId } from './config.js';
+
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 const READ_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
-
-export const isGoogleConfigured = () => Boolean(GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_ID.startsWith('YOUR_'));
 
 let gisReady = null;
 function loadGis() {
@@ -14,7 +12,10 @@ function loadGis() {
     s.src = GIS_SRC;
     s.async = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Could not load Google Sign-In.'));
+    s.onerror = () => {
+      gisReady = null;
+      reject(new Error('Could not load Google Sign-In — check your connection.'));
+    };
     document.head.append(s);
   });
   return gisReady;
@@ -40,16 +41,21 @@ async function readAccessToken({ forcePrompt = false, allowPrompt = true } = {})
   if (!allowPrompt) {
     throw Object.assign(new Error('Connect with Google to read private or shared Spreadsheets.'), { code: 'AUTH_REQUIRED' });
   }
-  await loadGis();
+
+  const [clientId] = await Promise.all([resolveGoogleClientId(), loadGis()]);
   readTokenClient ??= google.accounts.oauth2.initTokenClient({
-    client_id: GOOGLE_CLIENT_ID,
+    client_id: clientId,
     scope: READ_SCOPE,
     callback: () => {},
   });
+
   return new Promise((resolve, reject) => {
     readTokenClient.callback = (resp) => {
       if (resp.error) return reject(new Error(resp.error_description || resp.error));
-      cachedReadToken = { access_token: resp.access_token, expires_at: Date.now() + (resp.expires_in ?? 3600) * 1000 };
+      cachedReadToken = {
+        access_token: resp.access_token,
+        expires_at: Date.now() + (resp.expires_in ?? 3600) * 1000,
+      };
       resolve(resp.access_token);
     };
     readTokenClient.error_callback = (err) => reject(new Error(err?.message || 'Google sign-in was cancelled.'));
@@ -63,7 +69,7 @@ export function getGoogleReadAuthState() {
 }
 
 export async function connectGoogleSheetsReader({ forcePrompt = false } = {}) {
-  if (!isGoogleConfigured()) throw new Error('Set GOOGLE_CLIENT_ID first.');
+  if (!isGoogleConfigured()) throw new Error('Google Sheets integration is not configured.');
   const token = await readAccessToken({ forcePrompt, allowPrompt: true });
   return { token, connected: true };
 }

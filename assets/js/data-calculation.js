@@ -925,7 +925,13 @@ ui.addSourceBtn?.addEventListener('click', () => {
 ui.sampleBtn?.addEventListener('click', loadThreeSheetDemo);
 ui.googleAuthBtn?.addEventListener('click', async () => {
   if (getGoogleReadAuthState().connected) { disconnectGoogleSheetsReader(); updateGoogleAuthButton(); toast('Disconnected from Google'); return; }
-  try { ui.googleAuthBtn.disabled = true; await connectGoogleSheetsReader({ forcePrompt: true }); toast('Connected to Google Sheets'); }
+  try {
+    ui.googleAuthBtn.disabled = true;
+    await connectGoogleSheetsReader({ forcePrompt: true });
+    toast('Connected to Google Sheets');
+    const pendingAuthSources = state.sources.filter((s) => s.needsGoogleAuth && s.url.trim());
+    for (const src of pendingAuthSources) await loadSourceUrl(src, { allowPrompt: false });
+  }
   catch (err) { toast(err?.message || 'Google sign-in cancelled.'); }
   finally { updateGoogleAuthButton(); }
 });
