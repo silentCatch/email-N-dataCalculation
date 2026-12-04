@@ -7,9 +7,9 @@
   <title>Email Dashboard — Gmail Analytics, Org Counts &amp; Reply Context</title>
   <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg?v=6">
   <script src="../assets/js/theme-boot.js"></script>
-  <link rel="stylesheet" href="../assets/css/app.css">
-  <link rel="stylesheet" href="../assets/css/email-dashboard.css">
-  <script type="module" src="../assets/js/email-dashboard.js"></script>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+  <link rel="stylesheet" href="../assets/css/email-dashboard.css?v=3">
+  <script type="module" src="../assets/js/email-dashboard.js?v=3"></script>
 </head>
 <body class="brand-dark" data-base="../">
   <main class="page page--email">
@@ -55,35 +55,88 @@
         <span class="ed-kpi-card__label">Total Emails</span>
         <strong class="ed-kpi-card__value" id="ed-kpi-total">0</strong>
         <span class="ed-kpi-card__meta" id="ed-kpi-total-meta">Synced threads</span>
+        <span class="ed-kpi-bar"><span class="ed-kpi-bar__fill ed-kpi-bar__fill--full" id="ed-kpi-total-bar"></span></span>
       </button>
       <button class="ed-kpi-card ed-kpi-card--warn" type="button" data-kpi-filter="unread" id="ed-kpi-unread-card">
         <span class="ed-kpi-card__label">Unread</span>
         <strong class="ed-kpi-card__value" id="ed-kpi-unread">0</strong>
         <span class="ed-kpi-card__meta" id="ed-kpi-unread-meta">0% of inbox</span>
+        <span class="ed-kpi-bar"><span class="ed-kpi-bar__fill ed-kpi-bar__fill--warn" id="ed-kpi-unread-bar"></span></span>
       </button>
       <button class="ed-kpi-card ed-kpi-card--success" type="button" data-kpi-filter="read" id="ed-kpi-read-card">
         <span class="ed-kpi-card__label">Read</span>
         <strong class="ed-kpi-card__value" id="ed-kpi-read">0</strong>
         <span class="ed-kpi-card__meta" id="ed-kpi-read-meta">0% opened</span>
+        <span class="ed-kpi-bar"><span class="ed-kpi-bar__fill ed-kpi-bar__fill--success" id="ed-kpi-read-bar"></span></span>
       </button>
       <button class="ed-kpi-card ed-kpi-card--accent" type="button" data-kpi-filter="replied" id="ed-kpi-replies-card">
         <span class="ed-kpi-card__label">Replies Sent</span>
         <strong class="ed-kpi-card__value" id="ed-kpi-replies">0</strong>
         <span class="ed-kpi-card__meta" id="ed-kpi-replies-meta">0 threads replied</span>
+        <span class="ed-kpi-bar"><span class="ed-kpi-bar__fill ed-kpi-bar__fill--accent" id="ed-kpi-replies-bar"></span></span>
       </button>
       <div class="ed-kpi-card ed-kpi-card--static">
         <span class="ed-kpi-card__label">Sender Organisations</span>
         <strong class="ed-kpi-card__value" id="ed-kpi-orgs">0</strong>
         <span class="ed-kpi-card__meta" id="ed-kpi-orgs-meta">Unique domains</span>
+        <span class="ed-kpi-bar"><span class="ed-kpi-bar__fill ed-kpi-bar__fill--org" id="ed-kpi-orgs-bar"></span></span>
       </div>
       <button class="ed-kpi-card ed-kpi-card--info" type="button" data-kpi-filter="attachments" id="ed-kpi-attach-card">
         <span class="ed-kpi-card__label">With Attachments</span>
         <strong class="ed-kpi-card__value" id="ed-kpi-attach">0</strong>
         <span class="ed-kpi-card__meta" id="ed-kpi-attach-meta">0 total files</span>
+        <span class="ed-kpi-bar"><span class="ed-kpi-bar__fill ed-kpi-bar__fill--info" id="ed-kpi-attach-bar"></span></span>
       </button>
     </section>
 
-    <!-- 2. Sender Organisation-wise Count + Real-Time Feed -->
+    <!-- Active PowerBI Cross-Filter Strip -->
+    <div class="ed-bi-filters" id="ed-bi-filters-bar" hidden>
+      <span class="ed-bi-filters__lbl">Active Filters:</span>
+      <div class="ed-bi-filters__chips" id="ed-bi-filter-chips"></div>
+      <button class="btn btn--xs" type="button" id="ed-clear-all-filters-btn">Clear All</button>
+    </div>
+
+    <!-- 2. PowerBI Visual Charts Row -->
+    <section class="ed-bi-grid" aria-label="Visual Email Analytics">
+      <div class="card ed-bi-card">
+        <div class="card__head">
+          <span class="card__title">
+            <span class="card__step">A</span>
+            Read &amp; Reply Coverage
+          </span>
+          <span class="hint">Click slice to filter</span>
+        </div>
+        <div class="card__body ed-bi-card__body" id="ed-chart-donuts"></div>
+      </div>
+
+      <div class="card ed-bi-card">
+        <div class="card__head">
+          <span class="card__title">
+            <span class="card__step">B</span>
+            Email Volume &amp; Replies Timeline
+          </span>
+          <div class="ed-view-tabs" role="tablist" aria-label="Timeline granularity">
+            <button class="ed-view-tab is-active" type="button" id="ed-time-auto" data-time-mode="auto">Auto</button>
+            <button class="ed-view-tab" type="button" id="ed-time-hour" data-time-mode="hour">Hourly</button>
+            <button class="ed-view-tab" type="button" id="ed-time-day" data-time-mode="day">Daily</button>
+          </div>
+        </div>
+        <div class="card__body ed-bi-card__body" id="ed-chart-timeline"></div>
+      </div>
+
+      <div class="card ed-bi-card">
+        <div class="card__head">
+          <span class="card__title">
+            <span class="card__step">C</span>
+            Extracted Links &amp; Data
+          </span>
+          <span class="hint">Click bar to filter</span>
+        </div>
+        <div class="card__body ed-bi-card__body" id="ed-chart-intel"></div>
+      </div>
+    </section>
+
+    <!-- 3. Sender Organisation Chart + Real-Time Feed -->
     <section class="ed-analytics-grid">
       <div class="card ed-org-card">
         <div class="card__head">
@@ -92,11 +145,18 @@
             Sender Organisation-wise Count
           </span>
           <div class="row gap-2 align-center">
+            <div class="ed-view-tabs" role="tablist" aria-label="Organisation view mode">
+              <button class="ed-view-tab is-active" type="button" id="ed-org-mode-chart">Chart</button>
+              <button class="ed-view-tab" type="button" id="ed-org-mode-list">All List</button>
+            </div>
             <input class="input input--sm ed-org-search" id="ed-org-search" type="search" placeholder="Filter organisations..." autocomplete="off">
             <button class="btn btn--xs" type="button" id="ed-clear-org-btn" hidden>All Orgs</button>
           </div>
         </div>
-        <div class="card__body ed-org-body" id="ed-org-list"></div>
+        <div class="card__body ed-org-body">
+          <div id="ed-org-chart"></div>
+          <div id="ed-org-list" hidden></div>
+        </div>
       </div>
 
       <div class="card ed-feed-card">

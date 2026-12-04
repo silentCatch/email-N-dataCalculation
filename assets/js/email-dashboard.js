@@ -1,7 +1,14 @@
-import { $, el, initPage, copyText, download, downloadBlob, toast } from './core.js';
-import { MultiSelect } from './multiselect.js';
-import { buildWorkbook, S } from './xlsx.js';
-import { extractEmailLinks, extractEmailEntities } from './email-extract.js';
+import { $, el, initPage, copyText, download, downloadBlob, toast } from './core.js?v=3';
+import { MultiSelect } from './multiselect.js?v=3';
+import { buildWorkbook, S } from './xlsx.js?v=3';
+import { extractEmailLinks, extractEmailEntities } from './email-extract.js?v=3';
+import {
+  renderDonutCharts,
+  renderTimelineChart,
+  renderIntelligenceChart,
+  renderOrgStackedChart,
+  buildTimeBuckets,
+} from './email-charts.js?v=3';
 import {
   GMAIL_SESSION_KEY,
   getGmailAuthState,
@@ -15,14 +22,14 @@ import {
   saveGmailInboxCache,
   loadGmailInboxCache,
   deriveOrganisation,
-} from './gmail.js';
+} from './gmail.js?v=3';
 
 const pageBase = document.body?.dataset.base ?? (location.pathname.includes('/tools/') ? '../' : '');
 initPage({ active: 'email-dashboard', base: pageBase });
 
 const ORG_COLORS = [
-  '#4f46e5', '#059669', '#0284c7', '#d97706',
-  '#e11d48', '#7c3aed', '#0d9488', '#ea580c',
+  '#0284c7', '#059669', '#0ea5e9', '#d97706',
+  '#e11d48', '#06b6d4', '#0d9488', '#ea580c',
 ];
 
 const ui = {
@@ -43,18 +50,34 @@ const ui = {
   kpiTotalMeta: $('#ed-kpi-total-meta'),
   kpiUnread: $('#ed-kpi-unread'),
   kpiUnreadMeta: $('#ed-kpi-unread-meta'),
+  kpiUnreadBar: $('#ed-kpi-unread-bar'),
   kpiRead: $('#ed-kpi-read'),
   kpiReadMeta: $('#ed-kpi-read-meta'),
+  kpiReadBar: $('#ed-kpi-read-bar'),
   kpiReplies: $('#ed-kpi-replies'),
   kpiRepliesMeta: $('#ed-kpi-replies-meta'),
+  kpiRepliesBar: $('#ed-kpi-replies-bar'),
   kpiOrgs: $('#ed-kpi-orgs'),
   kpiOrgsMeta: $('#ed-kpi-orgs-meta'),
+  kpiOrgsBar: $('#ed-kpi-orgs-bar'),
   kpiAttach: $('#ed-kpi-attach'),
   kpiAttachMeta: $('#ed-kpi-attach-meta'),
+  kpiAttachBar: $('#ed-kpi-attach-bar'),
   kpiCards: Array.from(document.querySelectorAll('.ed-kpi-card[data-kpi-filter]')),
+
+  biFiltersBar: $('#ed-bi-filters-bar'),
+  biFilterChips: $('#ed-bi-filter-chips'),
+  clearAllFiltersBtn: $('#ed-clear-all-filters-btn'),
+  chartDonuts: $('#ed-chart-donuts'),
+  chartTimeline: $('#ed-chart-timeline'),
+  chartIntel: $('#ed-chart-intel'),
+  timeModeBtns: Array.from(document.querySelectorAll('[data-time-mode]')),
 
   orgSearch: $('#ed-org-search'),
   clearOrgBtn: $('#ed-clear-org-btn'),
+  orgModeChartBtn: $('#ed-org-mode-chart'),
+  orgModeListBtn: $('#ed-org-mode-list'),
+  orgChart: $('#ed-org-chart'),
   orgList: $('#ed-org-list'),
   feedCount: $('#ed-feed-count'),
   liveFeed: $('#ed-live-feed'),
@@ -121,6 +144,11 @@ const state = {
   syncing: false,
   selectedOrg: '',
   orgSearchQuery: '',
+  orgViewMode: 'chart',
+  timeMode: 'auto',
+  selectedTimeBucketKey: '',
+  selectedTimeBucketLabel: '',
+  selectedIntelKey: '',
   searchQuery: '',
   readFilter: 'all',
   replyFilter: 'all',
@@ -266,7 +294,7 @@ function makeDemoItem({
   };
 }
 
-function buildDemoTemplate({ brand, accent = '#4f46e5', badge = 'NOTIFICATION', title, intro, rows = [], ctaLabel = '', ctaUrl = 'https://cutcompress.com' }) {
+function buildDemoTemplate({ brand, accent = '#0284c7', badge = 'NOTIFICATION', title, intro, rows = [], ctaLabel = '', ctaUrl = 'https://cutcompress.com' }) {
   const rowsHtml = rows.map(([k, v]) =>
     `<tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;width:40%;">${k}</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:13px;font-weight:600;">${v}</td></tr>`,
   ).join('');
@@ -348,7 +376,7 @@ function buildDemoInbox() {
       bodyText: 'Hello,\n\nWe noticed 4 delayed webhook deliveries on your live endpoint and attached the payout breakdown CSV for payout #ST-904.\n\nPlease confirm if your endpoint timeout was increased.',
       bodyHtml: buildDemoTemplate({
         brand: 'Stripe',
-        accent: '#635bff',
+        accent: '#0284c7',
         badge: 'DEVELOPER ALERT',
         title: 'Webhook Retry Spike on Live Endpoint',
         intro: '<p style="margin:0 0 12px;">Hello,</p><p style="margin:0;">We noticed <strong>4 delayed webhook deliveries</strong> on your live endpoint and attached the payout breakdown CSV for payout <strong>#ST-904</strong>.</p>',
@@ -681,16 +709,44 @@ function updateSyncStatusText() {
   }
 }
 
-function getFilteredItems() {
+function itemMatchesIntel(item, key) {
+  if (!key) return true;
+  const ins = getEmailInsights(item);
+  if (key === 'links') return ins.links.length > 0;
+  return ins.entities.some((e) => e.kind === key);
+}
+
+function getBucketKeyForTimestamp(ts, resolvedMode) {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '';
+  if (resolvedMode === 'hour') {
+    return String(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()).getTime());
+  }
+  return String(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime());
+}
+
+function getCrossFilteredItems({ skipTime = false, skipIntel = false, skipOrg = false, skipStatus = false } = {}) {
   const q = state.searchQuery.trim().toLowerCase();
+  const resolvedMode = state.selectedTimeBucketKey
+    ? buildTimeBuckets(state.items, state.timeMode).resolvedMode
+    : 'day';
+
   return state.items.filter((item) => {
-    if (state.selectedOrg && item.domain !== state.selectedOrg) return false;
-    if (state.readFilter === 'unread' && !item.isUnread) return false;
-    if (state.readFilter === 'read' && item.isUnread) return false;
-    if (state.replyFilter === 'replied' && item.repliesCount === 0) return false;
-    if (state.replyFilter === 'unreplied' && item.repliesCount > 0) return false;
-    if (state.attachFilter === 'with-files' && item.attachments.length === 0) return false;
-    if (state.attachFilter === 'no-files' && item.attachments.length > 0) return false;
+    if (!skipOrg && state.selectedOrg && item.domain !== state.selectedOrg) return false;
+    if (!skipStatus) {
+      if (state.readFilter === 'unread' && !item.isUnread) return false;
+      if (state.readFilter === 'read' && item.isUnread) return false;
+      if (state.replyFilter === 'replied' && item.repliesCount === 0) return false;
+      if (state.replyFilter === 'unreplied' && item.repliesCount > 0) return false;
+      if (state.attachFilter === 'with-files' && item.attachments.length === 0) return false;
+      if (state.attachFilter === 'no-files' && item.attachments.length > 0) return false;
+    }
+    if (!skipTime && state.selectedTimeBucketKey) {
+      if (getBucketKeyForTimestamp(item.receivedAt, resolvedMode) !== state.selectedTimeBucketKey) return false;
+    }
+    if (!skipIntel && state.selectedIntelKey) {
+      if (!itemMatchesIntel(item, state.selectedIntelKey)) return false;
+    }
     if (!q) return true;
 
     const { links, entities } = getEmailInsights(item);
@@ -711,6 +767,10 @@ function getFilteredItems() {
 
     return hay.includes(q);
   });
+}
+
+function getFilteredItems() {
+  return getCrossFilteredItems();
 }
 
 function computeOrganisationStats(items) {
@@ -744,29 +804,44 @@ function computeOrganisationStats(items) {
 }
 
 function renderKpis() {
-  const total = state.items.length;
-  const unread = state.items.filter((x) => x.isUnread).length;
+  const kpiItems = getCrossFilteredItems({ skipStatus: false });
+  const hasFilter = kpiItems.length !== state.items.length;
+  const total = kpiItems.length;
+  const unread = kpiItems.filter((x) => x.isUnread).length;
   const read = total - unread;
-  const repliedThreads = state.items.filter((x) => x.repliesCount > 0).length;
-  const totalReplies = state.items.reduce((acc, x) => acc + x.repliesCount, 0);
-  const attachEmails = state.items.filter((x) => x.attachments.length > 0).length;
-  const totalFiles = state.items.reduce((acc, x) => acc + x.attachments.length, 0);
-  const orgs = computeOrganisationStats(state.items);
+  const repliedThreads = kpiItems.filter((x) => x.repliesCount > 0).length;
+  const totalReplies = kpiItems.reduce((acc, x) => acc + x.repliesCount, 0);
+  const attachEmails = kpiItems.filter((x) => x.attachments.length > 0).length;
+  const totalFiles = kpiItems.reduce((acc, x) => acc + x.attachments.length, 0);
+  const orgs = computeOrganisationStats(kpiItems);
+
+  const unreadPct = total ? Math.round((unread / total) * 100) : 0;
+  const readPct = total ? Math.round((read / total) * 100) : 0;
+  const replyPct = total ? Math.round((repliedThreads / total) * 100) : 0;
+  const attachPct = total ? Math.round((attachEmails / total) * 100) : 0;
 
   ui.kpiTotal.textContent = total.toLocaleString();
-  ui.kpiTotalMeta.textContent = state.mailboxTotals?.messagesTotal
-    ? `Inbox total: ${Number(state.mailboxTotals.messagesTotal).toLocaleString()}`
-    : `${total} loaded threads`;
+  ui.kpiTotalMeta.textContent = hasFilter
+    ? `Filtered of ${state.items.length.toLocaleString()} loaded`
+    : (state.mailboxTotals?.messagesTotal
+        ? `Inbox total: ${Number(state.mailboxTotals.messagesTotal).toLocaleString()}`
+        : `${total} loaded threads`);
   ui.kpiUnread.textContent = unread.toLocaleString();
-  ui.kpiUnreadMeta.textContent = total ? `${Math.round((unread / total) * 100)}% unread` : '0%';
+  ui.kpiUnreadMeta.textContent = `${unreadPct}% unread`;
   ui.kpiRead.textContent = read.toLocaleString();
-  ui.kpiReadMeta.textContent = total ? `${Math.round((read / total) * 100)}% read` : '0%';
+  ui.kpiReadMeta.textContent = `${readPct}% read`;
   ui.kpiReplies.textContent = totalReplies.toLocaleString();
-  ui.kpiRepliesMeta.textContent = `${repliedThreads} thread${repliedThreads === 1 ? '' : 's'} replied`;
+  ui.kpiRepliesMeta.textContent = `${repliedThreads} thread${repliedThreads === 1 ? '' : 's'} (${replyPct}%)`;
   ui.kpiOrgs.textContent = orgs.length.toLocaleString();
   ui.kpiOrgsMeta.textContent = `${orgs.length} sender domain${orgs.length === 1 ? '' : 's'}`;
   ui.kpiAttach.textContent = attachEmails.toLocaleString();
-  ui.kpiAttachMeta.textContent = `${totalFiles} attachment${totalFiles === 1 ? '' : 's'}`;
+  ui.kpiAttachMeta.textContent = `${totalFiles} file${totalFiles === 1 ? '' : 's'} (${attachPct}%)`;
+
+  if (ui.kpiUnreadBar) ui.kpiUnreadBar.style.width = `${unreadPct}%`;
+  if (ui.kpiReadBar) ui.kpiReadBar.style.width = `${readPct}%`;
+  if (ui.kpiRepliesBar) ui.kpiRepliesBar.style.width = `${replyPct}%`;
+  if (ui.kpiOrgsBar) ui.kpiOrgsBar.style.width = total ? `${Math.min(100, Math.max(12, Math.round((orgs.length / Math.max(1, total)) * 220)))}%` : '0%';
+  if (ui.kpiAttachBar) ui.kpiAttachBar.style.width = `${attachPct}%`;
 
   let activeFilter = 'all';
   if (state.readFilter === 'unread') activeFilter = 'unread';
@@ -779,8 +854,120 @@ function renderKpis() {
   }
 }
 
+const INTEL_LABELS = {
+  links: 'Has Links',
+  email: 'Email IDs Inside',
+  txn: 'Txn / Order / Ref IDs',
+  doc: 'PAN / GSTIN / Docs',
+  bank: 'Bank / IFSC / UPI',
+  auth: 'User ID / Pass / OTP',
+};
+
+function renderActiveFilterStrip() {
+  if (!ui.biFiltersBar || !ui.biFilterChips) return;
+  const chips = [];
+  if (state.selectedOrg) {
+    const orgMatch = state.items.find((x) => x.domain === state.selectedOrg);
+    chips.push({
+      label: `Org: ${orgMatch?.organisation || state.selectedOrg}`,
+      clear: () => { state.selectedOrg = ''; },
+    });
+  }
+  if (state.readFilter !== 'all') {
+    chips.push({
+      label: `Status: ${state.readFilter === 'unread' ? 'Unread' : 'Read'}`,
+      clear: () => { state.readFilter = 'all'; ui.readFilter.value = 'all'; },
+    });
+  }
+  if (state.replyFilter !== 'all') {
+    chips.push({
+      label: `Reply: ${state.replyFilter === 'replied' ? 'Replied' : 'Pending'}`,
+      clear: () => { state.replyFilter = 'all'; ui.replyFilter.value = 'all'; },
+    });
+  }
+  if (state.attachFilter !== 'all') {
+    chips.push({
+      label: `Attachments: ${state.attachFilter === 'with-files' ? 'Has Files' : 'None'}`,
+      clear: () => { state.attachFilter = 'all'; ui.attachFilter.value = 'all'; },
+    });
+  }
+  if (state.selectedTimeBucketKey) {
+    chips.push({
+      label: `Time: ${state.selectedTimeBucketLabel || 'Selected Bucket'}`,
+      clear: () => { state.selectedTimeBucketKey = ''; state.selectedTimeBucketLabel = ''; },
+    });
+  }
+  if (state.selectedIntelKey) {
+    chips.push({
+      label: `Data: ${INTEL_LABELS[state.selectedIntelKey] || state.selectedIntelKey}`,
+      clear: () => { state.selectedIntelKey = ''; },
+    });
+  }
+
+  ui.biFiltersBar.hidden = chips.length === 0;
+  ui.biFilterChips.replaceChildren(...chips.map((ch) =>
+    el('button', {
+      type: 'button',
+      class: 'ed-filter-chip',
+      text: `${ch.label} ×`,
+      onclick: () => { ch.clear(); renderAll(); },
+    }),
+  ));
+}
+
+function renderVisualAnalytics() {
+  renderActiveFilterStrip();
+
+  for (const btn of ui.timeModeBtns) {
+    btn.classList.toggle('is-active', btn.dataset.timeMode === state.timeMode);
+  }
+
+  renderDonutCharts(ui.chartDonuts, {
+    items: getCrossFilteredItems({ skipStatus: true }),
+    readFilter: state.readFilter,
+    replyFilter: state.replyFilter,
+    onFilterRead: (key) => {
+      state.readFilter = state.readFilter === key ? 'all' : key;
+      ui.readFilter.value = state.readFilter;
+      renderAll();
+    },
+    onFilterReply: (key) => {
+      state.replyFilter = state.replyFilter === key ? 'all' : key;
+      ui.replyFilter.value = state.replyFilter;
+      renderAll();
+    },
+  });
+
+  renderTimelineChart(ui.chartTimeline, {
+    items: getCrossFilteredItems({ skipTime: true }),
+    timeMode: state.timeMode,
+    selectedBucketKey: state.selectedTimeBucketKey,
+    onSelectBucket: (bucket) => {
+      if (state.selectedTimeBucketKey === bucket.key) {
+        state.selectedTimeBucketKey = '';
+        state.selectedTimeBucketLabel = '';
+      } else {
+        state.selectedTimeBucketKey = bucket.key;
+        state.selectedTimeBucketLabel = bucket.label;
+      }
+      renderAll();
+    },
+  });
+
+  renderIntelligenceChart(ui.chartIntel, {
+    items: getCrossFilteredItems({ skipIntel: true }),
+    getInsights: getEmailInsights,
+    selectedIntelKey: state.selectedIntelKey,
+    onSelectIntel: (key) => {
+      state.selectedIntelKey = state.selectedIntelKey === key ? '' : key;
+      renderAll();
+    },
+  });
+}
+
 function renderOrganisations() {
-  const allOrgs = computeOrganisationStats(state.items);
+  const baseItems = getCrossFilteredItems({ skipOrg: true });
+  const allOrgs = computeOrganisationStats(baseItems);
   const q = state.orgSearchQuery.trim().toLowerCase();
   const filteredOrgs = q
     ? allOrgs.filter((o) => o.orgName.toLowerCase().includes(q) || o.domain.toLowerCase().includes(q))
@@ -788,6 +975,23 @@ function renderOrganisations() {
   const maxCount = allOrgs[0]?.total || 1;
 
   ui.clearOrgBtn.hidden = !state.selectedOrg;
+  const showChart = state.orgViewMode === 'chart' && !q;
+  if (ui.orgModeChartBtn) ui.orgModeChartBtn.classList.toggle('is-active', showChart);
+  if (ui.orgModeListBtn) ui.orgModeListBtn.classList.toggle('is-active', !showChart);
+  if (ui.orgChart) ui.orgChart.hidden = !showChart;
+  if (ui.orgList) ui.orgList.hidden = showChart;
+
+  if (showChart) {
+    renderOrgStackedChart(ui.orgChart, {
+      orgs: filteredOrgs,
+      selectedOrg: state.selectedOrg,
+      onSelectOrg: (domain) => {
+        state.selectedOrg = state.selectedOrg === domain ? '' : domain;
+        renderAll();
+      },
+    });
+    return;
+  }
 
   if (!filteredOrgs.length) {
     ui.orgList.replaceChildren(el('p', { class: 'hint', text: 'No sender organisations match this filter.' }));
@@ -803,8 +1007,7 @@ function renderOrganisations() {
       class: `ed-org-row${isActive ? ' is-active' : ''}`,
       onclick: () => {
         state.selectedOrg = isActive ? '' : org.domain;
-        renderOrganisations();
-        renderTable();
+        renderAll();
       },
     }, [
       el('div', { class: 'ed-org-row__top' }, [
@@ -1292,6 +1495,7 @@ function renderTable() {
 
 function renderAll() {
   renderKpis();
+  renderVisualAnalytics();
   renderOrganisations();
   renderLiveFeed();
   renderTable();
@@ -1848,39 +2052,68 @@ ui.limitSelect?.addEventListener('change', () => {
   }
 });
 
+ui.clearAllFiltersBtn?.addEventListener('click', () => {
+  state.selectedOrg = '';
+  state.selectedTimeBucketKey = '';
+  state.selectedTimeBucketLabel = '';
+  state.selectedIntelKey = '';
+  state.readFilter = 'all';
+  state.replyFilter = 'all';
+  state.attachFilter = 'all';
+  state.searchQuery = '';
+  if (ui.readFilter) ui.readFilter.value = 'all';
+  if (ui.replyFilter) ui.replyFilter.value = 'all';
+  if (ui.attachFilter) ui.attachFilter.value = 'all';
+  if (ui.searchInput) ui.searchInput.value = '';
+  renderAll();
+});
+
+for (const btn of ui.timeModeBtns) {
+  btn.addEventListener('click', () => {
+    state.timeMode = btn.dataset.timeMode || 'auto';
+    state.selectedTimeBucketKey = '';
+    state.selectedTimeBucketLabel = '';
+    renderAll();
+  });
+}
+
+ui.orgModeChartBtn?.addEventListener('click', () => {
+  state.orgViewMode = 'chart';
+  renderOrganisations();
+});
+ui.orgModeListBtn?.addEventListener('click', () => {
+  state.orgViewMode = 'list';
+  renderOrganisations();
+});
+
 ui.orgSearch?.addEventListener('input', (e) => {
   state.orgSearchQuery = e.target.value;
   renderOrganisations();
 });
 ui.clearOrgBtn?.addEventListener('click', () => {
   state.selectedOrg = '';
-  renderOrganisations();
-  renderTable();
+  renderAll();
 });
 ui.activeOrgPill?.addEventListener('click', () => {
   state.selectedOrg = '';
-  renderOrganisations();
-  renderTable();
+  renderAll();
 });
 
 ui.searchInput?.addEventListener('input', (e) => {
   state.searchQuery = e.target.value;
-  renderTable();
+  renderAll();
 });
 ui.readFilter?.addEventListener('change', (e) => {
   state.readFilter = e.target.value;
-  renderKpis();
-  renderTable();
+  renderAll();
 });
 ui.replyFilter?.addEventListener('change', (e) => {
   state.replyFilter = e.target.value;
-  renderKpis();
-  renderTable();
+  renderAll();
 });
 ui.attachFilter?.addEventListener('change', (e) => {
   state.attachFilter = e.target.value;
-  renderKpis();
-  renderTable();
+  renderAll();
 });
 
 for (const card of ui.kpiCards) {
@@ -1892,8 +2125,7 @@ for (const card of ui.kpiCards) {
     ui.readFilter.value = state.readFilter;
     ui.replyFilter.value = state.replyFilter;
     ui.attachFilter.value = state.attachFilter;
-    renderKpis();
-    renderTable();
+    renderAll();
   });
 }
 
