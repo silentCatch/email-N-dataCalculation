@@ -7,9 +7,9 @@
   <title>Email Dashboard — Gmail Analytics, Org Counts &amp; Reply Context</title>
   <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg?v=6">
   <script src="../assets/js/theme-boot.js"></script>
-  <link rel="stylesheet" href="../assets/css/app.css?v=3">
-  <link rel="stylesheet" href="../assets/css/email-dashboard.css?v=3">
-  <script type="module" src="../assets/js/email-dashboard.js?v=3"></script>
+  <link rel="stylesheet" href="../assets/css/app.css?v=11">
+  <link rel="stylesheet" href="../assets/css/email-dashboard.css?v=9">
+  <script type="module" src="../assets/js/email-dashboard.js?v=8"></script>
 </head>
 <body class="brand-dark" data-base="../">
   <main class="page page--email">
@@ -50,7 +50,7 @@
     <div class="alert alert--error" id="ed-error-banner" hidden></div>
 
     <!-- 1. KPI Cards -->
-    <section class="ed-kpi-grid" aria-label="Email metrics summary">
+    <section class="ed-kpi-grid" id="ed-kpi-section" aria-label="Email metrics summary">
       <button class="ed-kpi-card is-active" type="button" data-kpi-filter="all" id="ed-kpi-total-card">
         <span class="ed-kpi-card__label">Total Emails</span>
         <strong class="ed-kpi-card__value" id="ed-kpi-total">0</strong>
@@ -97,7 +97,7 @@
     </div>
 
     <!-- 2. PowerBI Visual Charts Row -->
-    <section class="ed-bi-grid" aria-label="Visual Email Analytics">
+    <section class="ed-bi-grid" id="ed-bi-section" aria-label="Visual Email Analytics">
       <div class="card ed-bi-card">
         <div class="card__head">
           <span class="card__title">
@@ -137,8 +137,8 @@
     </section>
 
     <!-- 3. Sender Organisation Chart + Real-Time Feed -->
-    <section class="ed-analytics-grid">
-      <div class="card ed-org-card">
+    <section class="ed-analytics-grid" id="ed-analytics-section">
+      <div class="card ed-org-card" id="ed-org-card">
         <div class="card__head">
           <span class="card__title">
             <span class="card__step">1</span>
@@ -159,7 +159,7 @@
         </div>
       </div>
 
-      <div class="card ed-feed-card">
+      <div class="card ed-feed-card" id="ed-feed-card">
         <div class="card__head">
           <span class="card__title">
             <span class="card__step">2</span>
@@ -172,7 +172,7 @@
     </section>
 
     <!-- 3. Full Table View -->
-    <section class="card ed-table-card" aria-labelledby="ed-table-title">
+    <section class="card ed-table-card" id="ed-inbox-section" aria-labelledby="ed-table-title">
       <div class="card__head ed-table-head">
         <div class="row gap-2 align-center">
           <span class="card__title" id="ed-table-title">
@@ -210,8 +210,27 @@
             <option value="100">Fetch 100</option>
             <option value="200">Fetch 200</option>
           </select>
-          <button class="btn btn--sm" type="button" id="ed-table-export-csv-btn">CSV</button>
-          <button class="btn btn--sm btn--primary" type="button" id="ed-table-export-xlsx-btn">Excel (.xlsx)</button>
+          <div class="ed-mobile-view-switch" id="ed-mobile-view-switch" role="group" aria-label="Inbox view mode">
+            <button class="ed-view-tab is-active" type="button" data-ed-view="cards">Cards</button>
+            <button class="ed-view-tab" type="button" data-ed-view="table">Table</button>
+          </div>
+          <div class="ed-actions-wrap" id="ed-actions-wrap">
+            <button class="btn btn--sm btn--primary ed-actions-btn" type="button" id="ed-actions-btn" aria-haspopup="menu" aria-expanded="false" title="Download &amp; Export options">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Export</span>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="ed-actions-menu" id="ed-actions-menu" role="menu">
+              <button class="ed-actions-item" type="button" id="ed-table-export-csv-btn" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9.5 15.5 12 18l2.5-2.5"/></svg>
+                <span>Download CSV</span>
+              </button>
+              <button class="ed-actions-item ed-actions-item--accent" type="button" id="ed-table-export-xlsx-btn" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
+                <span>Export Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -220,6 +239,8 @@
           <p class="ed-empty-state__title">No matching emails found</p>
           <p class="hint">Try clearing your search or filters, or click <strong>Connect your Gmail</strong> / <strong>Load Demo Inbox</strong>.</p>
         </div>
+
+        <div class="ed-mobile-inbox" id="ed-mobile-inbox" hidden></div>
 
         <div class="ed-table-wrap" id="ed-table-wrap">
           <table class="ed-table" id="ed-table">
@@ -231,6 +252,26 @@
     </section>
   </main>
 
+  <!-- Mobile App Bottom Tab Bar -->
+  <nav class="app-mobile-dock ed-mobile-dock" aria-label="Email dashboard navigation">
+    <button class="app-dock-btn is-active" type="button" data-ed-jump="ed-kpi-section">
+      <span>Overview</span>
+    </button>
+    <button class="app-dock-btn" type="button" data-ed-jump="ed-bi-section">
+      <span>Charts</span>
+    </button>
+    <button class="app-dock-btn" type="button" data-ed-jump="ed-org-card">
+      <span>Orgs</span>
+    </button>
+    <button class="app-dock-btn" type="button" data-ed-jump="ed-feed-card">
+      <span>Live</span>
+    </button>
+    <button class="app-dock-btn app-dock-btn--cta" type="button" data-ed-jump="ed-inbox-section">
+      <span>Inbox</span>
+      <span class="app-dock-badge" id="ed-dock-unread" hidden>0</span>
+    </button>
+  </nav>
+
   <!-- Thread & Reply Context Detail Drawer -->
   <div class="ed-drawer-backdrop" id="ed-drawer-backdrop" hidden></div>
   <aside class="ed-drawer" id="ed-drawer" aria-hidden="true" aria-labelledby="ed-drawer-subject" hidden>
@@ -240,11 +281,21 @@
         <span class="badge" id="ed-drawer-status">Unread</span>
         <span class="badge" id="ed-drawer-replies-badge">0 Replies</span>
       </div>
-      <div class="row gap-2 align-center">
-        <button class="btn btn--sm" type="button" id="ed-drawer-download-html" title="Download this email as an HTML file">Download HTML</button>
-        <button class="btn btn--sm btn--primary" type="button" id="ed-drawer-export-xlsx" title="Export this email &amp; extracted data to Excel">Export Excel</button>
-        <button class="btn btn--sm" type="button" id="ed-drawer-expand" title="Toggle wider email preview">Expand</button>
-        <button class="btn btn--sm btn--danger" type="button" id="ed-drawer-close" aria-label="Close detail panel">Close</button>
+      <div class="ed-drawer__actions">
+        <div class="ed-drawer__actions-wrap" id="ed-drawer-actions-wrap">
+          <button class="btn btn--sm ed-drawer__actions-btn" type="button" id="ed-drawer-actions-btn" aria-haspopup="menu" aria-expanded="false">
+            <span>Actions</span>
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="ed-drawer__actions-menu" id="ed-drawer-actions-menu" role="menu">
+            <button class="btn btn--sm" type="button" id="ed-drawer-download-html" role="menuitem" title="Download this email as an HTML file">Download HTML</button>
+            <button class="btn btn--sm btn--primary" type="button" id="ed-drawer-export-xlsx" role="menuitem" title="Export this email &amp; extracted data to Excel">Export Excel</button>
+            <button class="btn btn--sm" type="button" id="ed-drawer-expand" role="menuitem" title="Toggle wider email preview">Expand</button>
+          </div>
+        </div>
+        <button class="ed-drawer-close-btn" type="button" id="ed-drawer-close" title="Close detail panel" aria-label="Close detail panel">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
     </div>
     <div class="ed-drawer__body" id="ed-drawer-body">

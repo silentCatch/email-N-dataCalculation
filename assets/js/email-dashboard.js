@@ -1,5 +1,5 @@
-import { $, el, initPage, copyText, download, downloadBlob, toast } from './core.js?v=3';
-import { MultiSelect } from './multiselect.js?v=3';
+import { $, el, initPage, copyText, download, downloadBlob, toast, enhanceSelect } from './core.js?v=7';
+import { MultiSelect } from './multiselect.js?v=4';
 import { buildWorkbook, S } from './xlsx.js?v=3';
 import { extractEmailLinks, extractEmailEntities } from './email-extract.js?v=3';
 import {
@@ -92,13 +92,21 @@ const ui = {
   limitSelect: $('#ed-limit-select'),
   tableExportCsvBtn: $('#ed-table-export-csv-btn'),
   tableExportXlsxBtn: $('#ed-table-export-xlsx-btn'),
+  actionsWrap: $('#ed-actions-wrap'),
+  actionsBtn: $('#ed-actions-btn'),
+  actionsMenu: $('#ed-actions-menu'),
   emptyState: $('#ed-empty-state'),
+  mobileInbox: $('#ed-mobile-inbox'),
+  mobileViewSwitch: $('#ed-mobile-view-switch'),
+  dockUnread: $('#ed-dock-unread'),
   tableWrap: $('#ed-table-wrap'),
   thead: $('#ed-thead'),
   tbody: $('#ed-tbody'),
 
   drawerBackdrop: $('#ed-drawer-backdrop'),
   drawer: $('#ed-drawer'),
+  drawerActionsWrap: $('#ed-drawer-actions-wrap'),
+  drawerActionsBtn: $('#ed-drawer-actions-btn'),
   drawerDownloadHtml: $('#ed-drawer-download-html'),
   drawerExportXlsx: $('#ed-drawer-export-xlsx'),
   drawerExpand: $('#ed-drawer-expand'),
@@ -827,6 +835,10 @@ function renderKpis() {
         ? `Inbox total: ${Number(state.mailboxTotals.messagesTotal).toLocaleString()}`
         : `${total} loaded threads`);
   ui.kpiUnread.textContent = unread.toLocaleString();
+  if (ui.dockUnread) {
+    ui.dockUnread.textContent = unread > 99 ? '99+' : String(unread);
+    ui.dockUnread.hidden = unread === 0;
+  }
   ui.kpiUnreadMeta.textContent = `${unreadPct}% unread`;
   ui.kpiRead.textContent = read.toLocaleString();
   ui.kpiReadMeta.textContent = `${readPct}% read`;
@@ -1301,9 +1313,11 @@ function renderTable() {
 
   ui.emptyState.hidden = hasVisibleCols;
   ui.tableWrap.hidden = !hasVisibleCols;
+  if (ui.mobileInbox) ui.mobileInbox.hidden = !hasVisibleCols;
   if (!hasVisibleCols) {
     ui.thead?.replaceChildren();
     ui.tbody?.replaceChildren();
+    ui.mobileInbox?.replaceChildren();
     return;
   }
 
@@ -1491,6 +1505,40 @@ function renderTable() {
   }
   state.flashThreadIds.clear();
   ui.tbody.replaceChildren(frag);
+  renderMobileInboxCards(rows);
+}
+
+function renderMobileInboxCards(rows) {
+  if (!ui.mobileInbox) return;
+  const frag = document.createDocumentFragment();
+  for (const item of rows) {
+    const color = orgColor(item.organisation);
+    const { links, entities } = getEmailInsights(item);
+    frag.appendChild(el('button', {
+      type: 'button',
+      class: `ed-m-mail${item.isUnread ? ' is-unread' : ''}`,
+      onclick: () => openDrawer(item),
+    }, [
+      el('div', { class: 'ed-m-mail__avatar', style: `background: ${color}`, text: getInitials(item.senderName, item.senderEmail) }),
+      el('div', { class: 'ed-m-mail__main' }, [
+        el('div', { class: 'ed-m-mail__top' }, [
+          el('span', { class: 'ed-m-mail__sender', text: item.senderName || item.senderEmail || 'Unknown' }),
+          el('span', { class: 'ed-m-mail__time', text: formatRelative(item.receivedAt) }),
+        ]),
+        el('div', { class: 'ed-m-mail__subject', text: item.subject || '(No Subject)' }),
+        el('div', { class: 'ed-m-mail__snippet', text: item.bodyPreview || '—' }),
+        el('div', { class: 'ed-m-mail__chips' }, [
+          el('span', { class: `ed-status-pill ${item.isUnread ? 'ed-status-pill--unread' : 'ed-status-pill--read'}`, text: item.isUnread ? 'Unread' : 'Read' }),
+          el('span', { class: 'ed-org-badge', text: item.organisation }),
+          item.repliesCount > 0 ? el('span', { class: 'ed-reply-badge ed-reply-badge--yes', text: `${item.repliesCount} Repl${item.repliesCount === 1 ? 'y' : 'ies'}` }) : null,
+          item.attachments.length ? el('span', { class: 'badge', text: `${item.attachments.length} File${item.attachments.length === 1 ? '' : 's'}` }) : null,
+          links.length ? el('span', { class: 'ed-links-count', text: `${links.length} Link${links.length === 1 ? '' : 's'}` }) : null,
+          entities.length ? el('span', { class: 'badge', text: `${entities.length} IDs` }) : null,
+        ]),
+      ]),
+    ]));
+  }
+  ui.mobileInbox.replaceChildren(frag);
 }
 
 function renderAll() {
@@ -2131,19 +2179,66 @@ for (const card of ui.kpiCards) {
 
 ui.exportCsvBtn?.addEventListener('click', () => exportRowsToCsv(getFilteredItems()));
 ui.exportXlsxBtn?.addEventListener('click', () => exportRowsToXlsx(getFilteredItems()));
-ui.tableExportCsvBtn?.addEventListener('click', () => exportRowsToCsv(getFilteredItems()));
-ui.tableExportXlsxBtn?.addEventListener('click', () => exportRowsToXlsx(getFilteredItems()));
+ui.tableExportCsvBtn?.addEventListener('click', () => {
+  toggleEdActionsMenu(false);
+  exportRowsToCsv(getFilteredItems());
+});
+ui.tableExportXlsxBtn?.addEventListener('click', () => {
+  toggleEdActionsMenu(false);
+  exportRowsToXlsx(getFilteredItems());
+});
+
+const toggleEdActionsMenu = (open) => {
+  if (!ui.actionsWrap) return;
+  const next = open !== undefined ? open : !ui.actionsWrap.classList.contains('is-open');
+  ui.actionsWrap.classList.toggle('is-open', next);
+  ui.actionsBtn?.setAttribute('aria-expanded', String(next));
+};
+
+ui.actionsBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleEdActionsMenu();
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (ui.actionsWrap?.classList.contains('is-open') && !ui.actionsWrap.contains(e.target)) {
+    toggleEdActionsMenu(false);
+  }
+});
+
+const toggleDrawerActionsMenu = (open) => {
+  if (!ui.drawerActionsWrap) return;
+  const next = open !== undefined ? open : !ui.drawerActionsWrap.classList.contains('is-open');
+  ui.drawerActionsWrap.classList.toggle('is-open', next);
+  ui.drawerActionsBtn?.setAttribute('aria-expanded', String(next));
+};
+
+ui.drawerActionsBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleDrawerActionsMenu();
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (ui.drawerActionsWrap?.classList.contains('is-open') && !ui.drawerActionsWrap.contains(e.target)) {
+    toggleDrawerActionsMenu(false);
+  }
+});
 
 ui.drawerDownloadHtml?.addEventListener('click', () => {
+  toggleDrawerActionsMenu(false);
   const item = state.items.find((x) => x.threadId === state.openThreadId);
   if (item) downloadEmailHtml(item);
 });
 ui.drawerExportXlsx?.addEventListener('click', () => {
+  toggleDrawerActionsMenu(false);
   const item = state.items.find((x) => x.threadId === state.openThreadId);
   if (item) exportRowsToXlsx([item], `${slugifyFilename(`${item.organisation}-${item.subject}`)}.xlsx`);
 });
 
-ui.drawerClose?.addEventListener('click', closeDrawer);
+ui.drawerClose?.addEventListener('click', () => {
+  toggleDrawerActionsMenu(false);
+  closeDrawer();
+});
 ui.drawerBackdrop?.addEventListener('click', closeDrawer);
 ui.modalClose?.addEventListener('click', closeDetailPopup);
 ui.modalBackdrop?.addEventListener('click', closeDetailPopup);
@@ -2239,6 +2334,34 @@ async function bootstrapDashboard() {
     return;
   }
   loadDemoInbox({ silent: true });
+}
+
+const emailPageEl = $('.page--email');
+if (emailPageEl) emailPageEl.dataset.mobileView = 'cards';
+
+enhanceSelect(ui.syncIntervalSelect, 'Refresh Interval');
+enhanceSelect(ui.readFilter, 'Read Status');
+enhanceSelect(ui.replyFilter, 'Reply Status');
+enhanceSelect(ui.attachFilter, 'Attachment Filter');
+enhanceSelect(ui.limitSelect, 'Fetch Limit');
+
+ui.mobileViewSwitch?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-ed-view]');
+  if (!btn || !emailPageEl) return;
+  emailPageEl.dataset.mobileView = btn.dataset.edView;
+  for (const b of ui.mobileViewSwitch.querySelectorAll('[data-ed-view]')) {
+    b.classList.toggle('is-active', b === btn);
+  }
+});
+
+for (const dockBtn of document.querySelectorAll('.ed-mobile-dock [data-ed-jump]')) {
+  dockBtn.addEventListener('click', () => {
+    const target = document.getElementById(dockBtn.dataset.edJump);
+    for (const b of document.querySelectorAll('.ed-mobile-dock [data-ed-jump]')) {
+      b.classList.toggle('is-active', b === dockBtn);
+    }
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 bootstrapDashboard();

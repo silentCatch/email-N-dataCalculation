@@ -45,6 +45,7 @@ export class MultiSelect {
       el('div', { class: 'ms__actions' }, [
         el('button', { type: 'button', text: 'Select all', onclick: () => this.selectAll(true) }),
         el('button', { type: 'button', text: 'Clear', onclick: () => this.selectAll(false) }),
+        el('button', { type: 'button', class: 'ms__done-btn', text: 'Done', onclick: () => this.close() }),
       ]),
       this.list,
     ]);
@@ -82,6 +83,10 @@ export class MultiSelect {
   toggle() { this.open ? this.close() : this.openPanel(); }
   openPanel() {
     this.open = true;
+    const rect = this.control.getBoundingClientRect();
+    const alignLeft = rect.right < 330 || rect.left < 180;
+    this.panel.style.left = alignLeft ? '0' : 'auto';
+    this.panel.style.right = alignLeft ? 'auto' : '0';
     this.panel.classList.add('ms__panel--open');
     this.control.setAttribute('aria-expanded', 'true');
     this.search.focus();

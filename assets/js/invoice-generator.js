@@ -1,4 +1,4 @@
-import { $, el, initPage, download, toast } from './core.js?v=3';
+import { $, el, initPage, download, toast } from './core.js?v=7';
 import { parseUploadedDocumentFile, mapParsedDocToPatch } from './doc-parser.js?v=1';
 import { downloadMultiPageA4Pdf, printA4Pages } from './pdf-export.js?v=1';
 
@@ -422,6 +422,7 @@ let state = loadInitialState();
 let lastImportedRaw = null;
 let viewMode = 'single'; // 'single' | 'grid' | 'fit'
 let zoomScale = 0.85;
+let mobileAutoFit = true;
 const undoStack = [];
 const redoStack = [];
 let inlineEditActive = false;
@@ -1097,11 +1098,14 @@ function paginateDocument() {
 
 function computeEffectiveScale() {
   const stage = $('#ig-stage');
-  if (viewMode === 'fit') {
-    const avail = Math.max(300, (stage?.clientWidth || 720) - 48);
-    return Math.min(1.25, Math.max(0.35, avail / A4_WIDTH_PX));
+  if (viewMode === 'fit' || (viewMode === 'single' && window.innerWidth <= 768 && mobileAutoFit)) {
+    const avail = Math.max(260, (stage?.clientWidth || window.innerWidth - 36) - 24);
+    return Math.min(1.25, Math.max(0.32, avail / A4_WIDTH_PX));
   }
   if (viewMode === 'grid') {
+    if (window.innerWidth <= 768) {
+      return mobileAutoFit ? 0.21 : Math.min(0.8, zoomScale);
+    }
     return Math.min(0.62, zoomScale);
   }
   return zoomScale;
@@ -1117,6 +1121,13 @@ function renderPreview() {
 
   $('#ig-zoom-label').textContent = `${Math.round(scale * 100)}%`;
   $('#ig-page-count-badge').textContent = `${totalPages} A4 ${totalPages === 1 ? 'Page' : 'Pages'}`;
+  const mobPagesPill = $('#ig-mobile-pages-pill');
+  if (mobPagesPill) mobPagesPill.textContent = String(totalPages);
+  const dockPages = $('#ig-dock-pages');
+  if (dockPages) {
+    dockPages.textContent = String(totalPages);
+    dockPages.hidden = false;
+  }
   $('#ig-template-badge').textContent = state.docTitle || state.template.toUpperCase();
 
   const wraps = pages.map((pData, idx) => {
@@ -2281,31 +2292,96 @@ function bindStudioControls() {
   });
 
   // Preview View Mode & Zoom controls
+  const setViewMode = (nextMode) => {
+    viewMode = nextMode;
+    $('#ig-stage').dataset.view = viewMode;
+    for (const b of document.querySelectorAll('.ig-view-btn')) {
+      b.classList.toggle('is-active', b.dataset.view === viewMode);
+    }
+  };
+
   for (const btn of document.querySelectorAll('.ig-view-btn')) {
     btn.addEventListener('click', () => {
-      viewMode = btn.dataset.view;
-      $('#ig-stage').dataset.view = viewMode;
-      for (const b of document.querySelectorAll('.ig-view-btn')) {
-        b.classList.toggle('is-active', b.dataset.view === viewMode);
-      }
+      mobileAutoFit = true;
+      setViewMode(btn.dataset.view);
       renderPreview();
     });
   }
 
-  $('#ig-zoom-in').addEventListener('click', () => {
-    if (viewMode === 'fit') viewMode = 'single';
-    zoomScale = Math.min(1.4, Math.round((zoomScale + 0.1) * 100) / 100);
+  const stepZoom = (delta) => {
+    const current = computeEffectiveScale();
+    mobileAutoFit = false;
+    if (viewMode === 'fit') setViewMode('single');
+    zoomScale = Math.min(1.4, Math.max(0.25, Math.round((current + delta) * 100) / 100));
     renderPreview();
-  });
-  $('#ig-zoom-out').addEventListener('click', () => {
-    if (viewMode === 'fit') viewMode = 'single';
-    zoomScale = Math.max(0.4, Math.round((zoomScale - 0.1) * 100) / 100);
-    renderPreview();
-  });
+  };
+
+  $('#ig-zoom-in').addEventListener('click', () => stepZoom(0.1));
+  $('#ig-zoom-out').addEventListener('click', () => stepZoom(-0.1));
 
   window.addEventListener('resize', () => {
-    if (viewMode === 'fit') renderPreview();
+    if (viewMode === 'fit' || window.innerWidth <= 768) renderPreview();
   }, { passive: true });
+
+  const invoicePageEl = $('.page--invoice');
+  const previewPaneEl = $('.ig-preview-pane');
+  const toolbar = $('.ig-preview-toolbar');
+  const fmtToggleBtn = $('#ig-toggle-inline-bar');
+  const tbCollapseBtn = $('#ig-toggle-preview-bar');
+  const tbRestoreBar = $('#ig-toolbar-restore');
+  const tbRestoreBtn = $('#ig-restore-preview-bar');
+
+  const setFmtBarOpen = (open) => {
+    toolbar?.classList.toggle('is-fmt-open', open);
+    fmtToggleBtn?.classList.toggle('is-active', open);
+    fmtToggleBtn?.setAttribute('aria-pressed', String(open));
+    invoicePageEl?.classList.toggle('is-fmt-active', open);
+  };
+
+  const setPreviewToolbarVisible = (visible) => {
+    previewPaneEl?.classList.toggle('is-tb-hidden', !visible);
+    if (tbRestoreBar) tbRestoreBar.hidden = visible;
+    tbCollapseBtn?.setAttribute('aria-pressed', String(visible));
+    if (!visible) setFmtBarOpen(false);
+    requestAnimationFrame(() => renderPreview());
+  };
+
+  fmtToggleBtn?.addEventListener('click', () => {
+    const next = !toolbar?.classList.contains('is-fmt-open');
+    setFmtBarOpen(next);
+  });
+  $('#ig-inline-done')?.addEventListener('click', () => setFmtBarOpen(false));
+  tbCollapseBtn?.addEventListener('click', () => setPreviewToolbarVisible(false));
+  tbRestoreBtn?.addEventListener('click', () => setPreviewToolbarVisible(true));
+
+  // Auto-open inline formatting toolbar (and hide template header on mobile) when tapping A4 text
+  $('#ig-pages-container')?.addEventListener('focusin', (e) => {
+    if (window.innerWidth <= 768 && e.target.closest('[contenteditable="true"]')) {
+      setPreviewToolbarVisible(true);
+      setFmtBarOpen(true);
+    }
+  });
+
+  // Mobile App Edit / Preview Mode Switcher & Bottom Dock
+  const setMobilePane = (pane) => {
+    if (!invoicePageEl) return;
+    invoicePageEl.dataset.mobilePane = pane;
+    if (pane === 'edit') setFmtBarOpen(false);
+    for (const btn of document.querySelectorAll('[data-ig-pane]')) {
+      btn.classList.toggle('is-active', btn.dataset.igPane === pane);
+    }
+    if (pane === 'preview') {
+      requestAnimationFrame(() => renderPreview());
+    }
+  };
+  if (invoicePageEl) invoicePageEl.dataset.mobilePane = 'preview';
+  setMobilePane('preview');
+
+  for (const btn of document.querySelectorAll('[data-ig-pane]')) {
+    btn.addEventListener('click', () => setMobilePane(btn.dataset.igPane));
+  }
+  $('#ig-dock-upload-btn')?.addEventListener('click', () => $('#ig-file-input')?.click());
+  $('#ig-dock-pdf-btn')?.addEventListener('click', () => $('#ig-download-pdf-btn')?.click());
 }
 
 // === Boot ===

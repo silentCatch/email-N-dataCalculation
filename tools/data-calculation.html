@@ -7,9 +7,9 @@
   <title>Data Calculation — Compare 2–12 Excel &amp; Google Sheets</title>
   <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg?v=6">
   <script src="../assets/js/theme-boot.js"></script>
-  <link rel="stylesheet" href="../assets/css/app.css">
-  <link rel="stylesheet" href="../assets/css/data-calculation.css?v=5">
-  <script type="module" src="../assets/js/data-calculation.js?v=4"></script>
+  <link rel="stylesheet" href="../assets/css/app.css?v=11">
+  <link rel="stylesheet" href="../assets/css/data-calculation.css?v=11">
+  <script type="module" src="../assets/js/data-calculation.js?v=9"></script>
 </head>
 <body class="brand-dark" data-base="../">
   <main class="page page--calc">
@@ -30,7 +30,7 @@
     </div>
 
     <!-- 1. Sources Grid (2 default, up to 12 max) -->
-    <section class="card calc-section" aria-labelledby="dc-sources-title">
+    <section class="card calc-section" id="dc-sources-section" aria-labelledby="dc-sources-title">
       <div class="card__head calc-section__head">
         <div class="row gap-2 align-center">
           <span class="card__title" id="dc-sources-title">
@@ -49,7 +49,7 @@
     </section>
 
     <!-- 2. Compare Conditions & Calculate Bar -->
-    <section class="card calc-section calc-cond-card" aria-labelledby="dc-cond-title">
+    <section class="card calc-section calc-cond-card" id="dc-cond-section" aria-labelledby="dc-cond-title">
       <div class="card__head calc-section__head">
         <div class="row gap-2 align-center">
           <span class="card__title" id="dc-cond-title">
@@ -164,19 +164,56 @@
             <option value="diff">Value Diff</option>
             <option value="dup">Has Duplicates</option>
           </select>
-          <button class="btn btn--sm" type="button" id="dc-copy-btn" disabled>Copy TSV</button>
-          <button class="btn btn--sm" type="button" id="dc-export-csv-btn" disabled>CSV</button>
-          <button class="btn btn--sm btn--primary" type="button" id="dc-export-xlsx-btn" disabled>Excel (.xlsx)</button>
+          <button class="btn btn--sm dc-desktop-export" type="button" id="dc-copy-btn" disabled>Copy TSV</button>
+          <button class="btn btn--sm dc-desktop-export" type="button" id="dc-export-csv-btn" disabled>CSV</button>
+          <button class="btn btn--sm btn--primary dc-desktop-export" type="button" id="dc-export-xlsx-btn" disabled>Excel (.xlsx)</button>
         </div>
       </div>
 
       <div class="card__body dc-results-body">
         <div class="dc-stats-strip" id="dc-stats-strip" hidden></div>
 
+        <div class="dc-view-bar" id="dc-view-bar" hidden>
+          <div class="dc-view-switch" id="dc-view-switch" role="group" aria-label="Result view mode">
+            <button class="dc-view-pill" type="button" data-dc-view="cards" title="Card View">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Cards</span>
+            </button>
+            <button class="dc-view-pill is-active" type="button" data-dc-view="table" title="Table View">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+              <span>Table</span>
+            </button>
+          </div>
+
+          <div class="dc-actions-wrap" id="dc-actions-wrap">
+            <button class="btn btn--sm btn--primary dc-actions-btn" type="button" id="dc-actions-btn" aria-haspopup="menu" aria-expanded="false" title="Download &amp; Export options">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Export</span>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="dc-actions-menu" id="dc-actions-menu" role="menu">
+              <button class="dc-actions-item" type="button" data-dc-action="copy" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy TSV</span>
+              </button>
+              <button class="dc-actions-item" type="button" data-dc-action="csv" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9.5 15.5 12 18l2.5-2.5"/></svg>
+                <span>Download CSV</span>
+              </button>
+              <button class="dc-actions-item dc-actions-item--accent" type="button" data-dc-action="xlsx" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
+                <span>Export Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="dc-empty-state" id="dc-empty-state">
           <p class="dc-empty-state__title">Ready to Compare</p>
           <p class="hint">Upload Excel/CSV files or paste Google Spreadsheet URLs above, confirm each sheet&rsquo;s tab and compare column, then click <strong>Compare Now</strong> (or try <strong>Load 3-Sheet Demo</strong>).</p>
         </div>
+
+        <div class="dc-mobile-cards" id="dc-mobile-cards" hidden></div>
 
         <div class="dc-table-wrap" id="dc-table-wrap" hidden>
           <table class="data dc-table" id="dc-result-table">
@@ -187,5 +224,22 @@
       </div>
     </section>
   </main>
+
+  <!-- Mobile App Bottom Dock -->
+  <nav class="app-mobile-dock dc-mobile-dock" aria-label="Quick navigation">
+    <button class="app-dock-btn is-active" type="button" data-dc-jump="dc-sources-section">
+      <span>Sources</span>
+    </button>
+    <button class="app-dock-btn" type="button" data-dc-jump="dc-cond-section">
+      <span>Rules</span>
+    </button>
+    <button class="app-dock-btn" type="button" data-dc-jump="dc-results-section">
+      <span>Results</span>
+      <span class="app-dock-badge" id="dc-dock-count" hidden>0</span>
+    </button>
+    <button class="app-dock-btn app-dock-btn--cta" type="button" id="dc-dock-compare-btn">
+      <span>Compare</span>
+    </button>
+  </nav>
 </body>
 </html>

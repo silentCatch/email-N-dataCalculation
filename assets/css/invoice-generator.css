@@ -1,8 +1,9 @@
 /* === Invoice, PO & Receipt Studio Layout === */
 .page--invoice {
-  max-width: 1680px;
+  width: 96%;
+  max-width: none;
   margin: 0 auto;
-  padding: 18px 22px 28px;
+  padding: 18px 10px 28px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -35,10 +36,35 @@
 .ig-head__actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+.ig-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ig-mobile-modebar {
+  display: none;
+}
+.ig-fmt-toggle-btn,
+.ig-fmt-done,
+.ig-tb-collapse-btn {
+  display: none;
+}
+.ig-toolbar-restore {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.ig-toolbar-restore[hidden] { display: none; }
 
 .ig-tpl-pills {
   display: inline-flex;
@@ -995,7 +1021,16 @@ input[type="range"] {
   pointer-events: none;
 }
 
-/* === Responsive === */
+/* === Responsive & Mobile App UI === */
+@media (min-width: 1800px) {
+  .ig-workspace {
+    grid-template-columns: minmax(430px, 540px) minmax(0, 1fr);
+    gap: 22px;
+  }
+  .ig-head__left h1 { font-size: clamp(22px, 1.45vw, 32px); }
+  .ig-head__sub { font-size: clamp(13px, 0.85vw, 17px); }
+}
+
 @media (max-width: 1120px) {
   .ig-workspace {
     grid-template-columns: 1fr;
@@ -1003,6 +1038,255 @@ input[type="range"] {
   .ig-editor {
     position: static;
     max-height: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .page--invoice {
+    width: 100%;
+    max-width: 100vw;
+    height: calc(100dvh - 52px);
+    padding: 8px 10px calc(70px + env(safe-area-inset-bottom));
+    gap: 8px;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .ig-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+  .ig-head__left {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .ig-head__left .hint,
+  .ig-head__sub {
+    display: none;
+  }
+  .ig-head__left h1 {
+    font-size: 16px;
+    margin: 4px 0 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ig-head__actions {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .ig-tpl-pills {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 3px;
+    border-radius: 12px;
+  }
+  .ig-tpl-pill {
+    padding: 6px 4px;
+    text-align: center;
+    border-radius: 9px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ig-quick-actions {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ig-quick-actions::-webkit-scrollbar { display: none; }
+  .ig-quick-actions .btn {
+    flex: 0 0 auto;
+    min-height: 30px;
+    font-size: 11.5px;
+    padding: 0 10px;
+  }
+
+  /* Full-height mobile workspace: constrain all flex children to 100% width */
+  .ig-workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .page--invoice[data-mobile-pane="edit"] .ig-preview-pane { display: none; }
+  .page--invoice[data-mobile-pane="preview"] .ig-editor { display: none; }
+
+  /* In Preview mode, collapse verbose header; when inline toolbar opens, hide .ig-head completely for max A4 height */
+  .page--invoice[data-mobile-pane="preview"] .ig-head__left,
+  .page--invoice[data-mobile-pane="preview"] .ig-quick-actions {
+    display: none;
+  }
+  .page--invoice[data-mobile-pane="preview"].is-fmt-active .ig-head {
+    display: none;
+  }
+
+  .ig-editor {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ig-tabs {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 8px 10px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ig-tabs::-webkit-scrollbar { display: none; }
+  .ig-tab {
+    flex: 0 0 auto;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    border-color: var(--border);
+    background: var(--surface);
+  }
+  .ig-panel-scroll {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 10px;
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ig-tab-panel,
+  .ig-group,
+  .ig-tpl-cards,
+  .ig-tpl-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .ig-tpl-card strong,
+  .ig-tpl-card span {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .ig-grid-2, .ig-grid-3, .ig-row-cells { grid-template-columns: 1fr; }
+
+  .ig-preview-pane {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ig-preview-toolbar {
+    position: static;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    gap: 6px;
+    box-sizing: border-box;
+  }
+  .ig-view-group {
+    flex: 1 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ig-view-btn {
+    padding: 5px 3px;
+    text-align: center;
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ig-zoom-group { flex: 0 0 auto; gap: 3px; }
+  .ig-zoom-label { min-width: 32px; font-size: 11px; }
+  .ig-zoom-group .btn--xs { min-height: 28px; padding: 0 7px; }
+  .ig-fmt-toggle-btn,
+  .ig-tb-collapse-btn { display: inline-flex; font-weight: 700; }
+  .ig-preview-pane.is-tb-hidden .ig-preview-toolbar { display: none; }
+  .ig-inline-bar {
+    display: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-top: 5px;
+    border-top: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+  .ig-preview-toolbar.is-fmt-open .ig-inline-bar { display: flex; }
+  .ig-preview-toolbar.is-fmt-open .ig-fmt-done {
+    display: inline-flex;
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: var(--accent-soft);
+    font-weight: 750;
+    padding: 0 9px;
+  }
+  .ig-inline-bar::-webkit-scrollbar { display: none; }
+  .ig-inline-bar > * { flex: 0 0 auto; }
+
+  .ig-stage {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 10px 8px 14px;
+    box-sizing: border-box;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ig-pages-container {
+    min-width: 100%;
+    width: max-content;
+    gap: 14px;
+  }
+  .ig-stage[data-view="grid"] .ig-pages-container {
+    width: 100%;
+  }
+  .a4-sheet-wrap {
+    margin: 0 auto;
   }
 }
 

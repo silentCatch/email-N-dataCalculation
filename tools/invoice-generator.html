@@ -7,9 +7,9 @@
   <title>Invoice, PO &amp; Receipt Generator — A4 Studio &amp; Multi-Page PDF</title>
   <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg?v=6">
   <script src="../assets/js/theme-boot.js"></script>
-  <link rel="stylesheet" href="../assets/css/app.css?v=3">
-  <link rel="stylesheet" href="../assets/css/invoice-generator.css?v=1">
-  <script type="module" src="../assets/js/invoice-generator.js?v=1"></script>
+  <link rel="stylesheet" href="../assets/css/app.css?v=11">
+  <link rel="stylesheet" href="../assets/css/invoice-generator.css?v=6">
+  <script type="module" src="../assets/js/invoice-generator.js?v=6"></script>
 </head>
 <body class="brand-dark" data-base="../">
   <main class="page page--invoice">
@@ -33,16 +33,18 @@
           <button class="ig-tpl-pill" type="button" data-tpl="receipt" id="ig-pill-receipt">Receipt</button>
         </div>
 
-        <button class="btn btn--sm" type="button" id="ig-sample-po-btn" title="Load Kamtron Office 365 A3 Purchase Order sample">Load Kamtron PO</button>
-        <button class="btn btn--sm" type="button" id="ig-quick-upload-btn" title="Upload PDF, DOCX, or DOC to auto-fill template">Upload PDF / DOC</button>
-        <input type="file" id="ig-file-input" accept=".pdf,.docx,.doc,.txt,.rtf,.json" hidden>
+        <div class="ig-quick-actions">
+          <button class="btn btn--sm" type="button" id="ig-quick-upload-btn" title="Upload PDF, DOCX, or DOC to auto-fill template">Upload PDF / DOC</button>
+          <button class="btn btn--sm" type="button" id="ig-sample-po-btn" title="Load Kamtron Office 365 A3 Purchase Order sample">Load Kamtron PO</button>
+          <input type="file" id="ig-file-input" accept=".pdf,.docx,.doc,.txt,.rtf,.json" hidden>
 
-        <button class="btn btn--sm" type="button" id="ig-undo-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
-        <button class="btn btn--sm" type="button" id="ig-redo-btn" title="Redo (Ctrl+Y)" disabled>Redo</button>
-        <button class="btn btn--sm" type="button" id="ig-export-json-btn" title="Save template state as JSON">Save JSON</button>
-        <button class="btn btn--sm btn--danger" type="button" id="ig-reset-btn" title="Reset current template to defaults">Reset</button>
-        <button class="btn btn--sm" type="button" id="ig-print-pdf-btn" title="Open native vector A4 Print / Save as PDF">Print / Vector PDF</button>
-        <button class="btn btn--sm btn--primary" type="button" id="ig-download-pdf-btn" title="Download multi-page A4 PDF file directly">Download PDF</button>
+          <button class="btn btn--sm" type="button" id="ig-undo-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+          <button class="btn btn--sm" type="button" id="ig-redo-btn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+          <button class="btn btn--sm" type="button" id="ig-export-json-btn" title="Save template state as JSON">Save JSON</button>
+          <button class="btn btn--sm btn--danger" type="button" id="ig-reset-btn" title="Reset current template to defaults">Reset</button>
+          <button class="btn btn--sm" type="button" id="ig-print-pdf-btn" title="Open native vector A4 Print / Save as PDF">Print / Vector PDF</button>
+          <button class="btn btn--sm btn--primary" type="button" id="ig-download-pdf-btn" title="Download multi-page A4 PDF file directly">Download PDF</button>
+        </div>
       </div>
     </header>
 
@@ -582,7 +584,7 @@
         <div class="ig-preview-toolbar">
           <div class="ig-view-group" role="group" aria-label="Preview view modes">
             <button class="ig-view-btn is-active" type="button" data-view="single" id="ig-view-single">A4 Pages</button>
-            <button class="ig-view-btn" type="button" data-view="grid" id="ig-view-grid">Multi-Page Grid</button>
+            <button class="ig-view-btn" type="button" data-view="grid" id="ig-view-grid">Grid View</button>
             <button class="ig-view-btn" type="button" data-view="fit" id="ig-view-fit">Fit Width</button>
           </div>
 
@@ -590,10 +592,13 @@
             <button class="btn btn--xs" type="button" id="ig-zoom-out" title="Zoom out">−</button>
             <span class="ig-zoom-label" id="ig-zoom-label">85%</span>
             <button class="btn btn--xs" type="button" id="ig-zoom-in" title="Zoom in">+</button>
+            <button class="btn btn--xs ig-fmt-toggle-btn" type="button" id="ig-toggle-inline-bar" title="Toggle inline formatting toolbar" aria-pressed="false">Aa</button>
+            <button class="btn btn--xs ig-tb-collapse-btn" type="button" id="ig-toggle-preview-bar" title="Hide toolbar / Show template tabs" aria-pressed="true">Hide</button>
           </div>
 
           <!-- Inline Rich-Text Formatting Bar -->
           <div class="ig-inline-bar" id="ig-inline-bar" role="toolbar" aria-label="Inline text formatting">
+            <button class="ig-fmt-btn ig-fmt-done" type="button" id="ig-inline-done" title="Close formatting toolbar">✕ Done</button>
             <button class="ig-fmt-btn" type="button" data-cmd="bold" title="Bold selection (Ctrl+B)"><strong>B</strong></button>
             <button class="ig-fmt-btn" type="button" data-cmd="italic" title="Italic selection (Ctrl+I)"><em>I</em></button>
             <button class="ig-fmt-btn" type="button" data-cmd="underline" title="Underline selection (Ctrl+U)"><u>U</u></button>
@@ -613,6 +618,12 @@
           </div>
         </div>
 
+        <!-- Compact Bar shown when Preview Toolbar is deactivated -->
+        <div class="ig-toolbar-restore" id="ig-toolbar-restore" hidden>
+          <span class="hint">Preview tools hidden · Template tabs active</span>
+          <button class="btn btn--xs btn--primary" type="button" id="ig-restore-preview-bar">Show Tools</button>
+        </div>
+
         <!-- Scrollable A4 Stage -->
         <div class="ig-stage" id="ig-stage" data-view="single">
           <div class="ig-pages-container" id="ig-pages-container"></div>
@@ -623,5 +634,22 @@
     <!-- Offscreen measurement host for exact A4 pagination -->
     <div class="ig-measure-host" id="ig-measure-host" aria-hidden="true"></div>
   </main>
+
+  <!-- Mobile App Bottom Dock -->
+  <nav class="app-mobile-dock ig-mobile-dock" aria-label="Invoice studio mobile controls">
+    <button class="app-dock-btn is-active" type="button" data-ig-pane="edit">
+      <span>Edit</span>
+    </button>
+    <button class="app-dock-btn" type="button" data-ig-pane="preview">
+      <span>Preview</span>
+      <span class="app-dock-badge" id="ig-dock-pages">1</span>
+    </button>
+    <button class="app-dock-btn" type="button" id="ig-dock-upload-btn">
+      <span>Upload</span>
+    </button>
+    <button class="app-dock-btn app-dock-btn--cta" type="button" id="ig-dock-pdf-btn">
+      <span>Save PDF</span>
+    </button>
+  </nav>
 </body>
 </html>

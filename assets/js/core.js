@@ -337,9 +337,14 @@ export function toast(message) {
     toastHost = el('div', { class: 'toast-host', 'aria-live': 'polite' });
     document.body.append(toastHost);
   }
-  const node = el('div', { class: 'toast', text: message });
+  const node = el('div', { class: 'toast' }, [
+    el('span', { class: 'toast__msg', text: message }),
+    el('span', { class: 'toast__track', 'aria-hidden': 'true' }, [
+      el('span', { class: 'toast__bar' }),
+    ]),
+  ]);
   toastHost.append(node);
-  setTimeout(() => node.remove(), 2000);
+  setTimeout(() => node.remove(), 2400);
 }
 
 export function downloadBlob(filename, blob) {
@@ -370,4 +375,104 @@ export async function copyText(text, label = 'Copied to clipboard') {
 
 export function initPage({ active = 'home', base = '', authSlot = true, navLinks = true } = {}) {
   mountNav(active, base, { authSlot, navLinks });
+}
+
+export function enhanceSelect(selectEl, title = '') {
+  if (!selectEl || selectEl.dataset.enhanced === '1') return;
+  selectEl.dataset.enhanced = '1';
+
+  const wrap = el('div', { class: 'app-select' });
+  if (selectEl.classList.contains('ed-interval-select')) wrap.style.width = 'auto';
+
+  const valSpan = el('span', { class: 'app-select__val' });
+  const chev = icon('chevron', 14);
+  chev.classList.add('app-select__chev');
+  const btn = el('button', {
+    type: 'button',
+    class: 'app-select__btn',
+    'aria-haspopup': 'listbox',
+    'aria-expanded': 'false',
+    'aria-label': selectEl.getAttribute('aria-label') || title || 'Select option',
+  }, [valSpan, chev]);
+
+  const backdrop = el('div', { class: 'app-select__backdrop' });
+  const closeBtn = el('button', { type: 'button', class: 'btn btn--xs', text: 'Done' });
+  const head = el('div', { class: 'app-select__head' }, [
+    el('span', { class: 'app-select__title', text: title || selectEl.getAttribute('aria-label') || 'Choose Option' }),
+    closeBtn,
+  ]);
+  const menu = el('div', { class: 'app-select__menu', role: 'listbox' }, [head]);
+  const listWrap = el('div', { class: 'app-select__list' });
+  menu.append(listWrap);
+
+  selectEl.parentNode.insertBefore(wrap, selectEl);
+  selectEl.classList.add('app-select-native');
+  selectEl.tabIndex = -1;
+  wrap.append(selectEl, btn, backdrop, menu);
+
+  const protoDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  const setOpen = (open) => {
+    if (open) {
+      document.querySelectorAll('.app-select.is-open').forEach((other) => {
+        if (other !== wrap) other.classList.remove('is-open');
+      });
+    }
+    wrap.classList.toggle('is-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+  };
+
+  const renderMenu = () => {
+    const curVal = protoDesc.get.call(selectEl);
+    const opts = Array.from(selectEl.options);
+    const activeOpt = opts.find((o) => o.value === curVal) || opts[0];
+    valSpan.textContent = activeOpt ? activeOpt.textContent : '';
+
+    listWrap.replaceChildren(...opts.map((opt) =>
+      el('button', {
+        type: 'button',
+        role: 'option',
+        class: `app-select__opt${opt.value === curVal ? ' is-selected' : ''}`,
+        'aria-selected': String(opt.value === curVal),
+        onclick: () => {
+          if (protoDesc.get.call(selectEl) !== opt.value) {
+            protoDesc.set.call(selectEl, opt.value);
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          renderMenu();
+          setOpen(false);
+        },
+      }, [
+        el('span', { text: opt.textContent }),
+        el('span', { class: 'app-select__check', text: '✓' }),
+      ]),
+    ));
+  };
+
+  Object.defineProperty(selectEl, 'value', {
+    configurable: true,
+    get() { return protoDesc.get.call(this); },
+    set(v) {
+      protoDesc.set.call(this, v);
+      renderMenu();
+    },
+  });
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    renderMenu();
+    setOpen(!wrap.classList.contains('is-open'));
+  });
+  backdrop.addEventListener('click', () => setOpen(false));
+  closeBtn.addEventListener('click', () => setOpen(false));
+  document.addEventListener('pointerdown', (e) => {
+    if (wrap.classList.contains('is-open') && !wrap.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && wrap.classList.contains('is-open')) {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+  selectEl.addEventListener('change', renderMenu);
+  renderMenu();
 }

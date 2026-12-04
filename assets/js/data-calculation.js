@@ -1,4 +1,4 @@
-import { $, el, initPage, copyText, download, downloadBlob, toast } from './core.js';
+import { $, el, initPage, copyText, download, downloadBlob, toast, enhanceSelect } from './core.js?v=7';
 import { MultiSelect } from './multiselect.js';
 import { buildWorkbook, S } from './xlsx.js';
 import { parseXlsxBuffer, parseDelimitedText } from './xlsx-reader.js';
@@ -60,11 +60,29 @@ const ui = {
   exportCsvBtn: $('#dc-export-csv-btn'),
   exportXlsxBtn: $('#dc-export-xlsx-btn'),
   statsStrip: $('#dc-stats-strip'),
+  viewBar: $('#dc-view-bar'),
+  viewSwitch: $('#dc-view-switch'),
+  actionsWrap: $('#dc-actions-wrap'),
+  actionsBtn: $('#dc-actions-btn'),
+  actionsMenu: $('#dc-actions-menu'),
   emptyState: $('#dc-empty-state'),
+  mobileCards: $('#dc-mobile-cards'),
+  dockCount: $('#dc-dock-count'),
+  dockCompareBtn: $('#dc-dock-compare-btn'),
   tableWrap: $('#dc-table-wrap'),
   thead: $('#dc-result-thead'),
   tbody: $('#dc-result-tbody'),
 };
+
+const calcPageEl = $('.page--calc');
+const setResultView = (mode) => {
+  if (!calcPageEl) return;
+  calcPageEl.dataset.resultView = mode;
+  for (const b of ui.viewSwitch?.querySelectorAll('[data-dc-view]') || []) {
+    b.classList.toggle('is-active', b.dataset.dcView === mode);
+  }
+};
+setResultView(window.innerWidth <= 768 ? 'cards' : 'table');
 
 let nextSourceUid = 1;
 function createSourceState(customLabel = null) {
@@ -897,12 +915,25 @@ function renderResultTable() {
   const hasData = state.hasRunCompare && activeCols.length > 0;
   ui.emptyState.hidden = hasData;
   ui.tableWrap.hidden = !hasData;
+  if (ui.viewBar) ui.viewBar.hidden = !hasData;
+  if (ui.mobileCards) ui.mobileCards.hidden = !hasData;
   ui.resultCount.textContent = `${filteredRows.length.toLocaleString()} row${filteredRows.length === 1 ? '' : 's'}`;
+  if (ui.dockCount) {
+    ui.dockCount.textContent = filteredRows.length > 99 ? '99+' : String(filteredRows.length);
+    ui.dockCount.hidden = !hasData || filteredRows.length === 0;
+  }
   const canExport = state.hasRunCompare && filteredRows.length > 0 && activeCols.length > 0;
   ui.copyBtn.disabled = !canExport;
   ui.exportCsvBtn.disabled = !canExport;
   ui.exportXlsxBtn.disabled = !canExport;
-  if (!hasData) return;
+  if (ui.actionsBtn) ui.actionsBtn.disabled = !canExport;
+  for (const actBtn of ui.actionsMenu?.querySelectorAll('[data-dc-action]') || []) {
+    actBtn.disabled = !canExport;
+  }
+  if (!hasData) {
+    ui.mobileCards?.replaceChildren();
+    return;
+  }
 
   ui.thead.replaceChildren(el('tr', {}, activeCols.map((c) => c.kind === 'source'
     ? el('th', {}, [el('span', { class: 'dc-src-tag', style: `background: ${c.color}`, text: c.tag }), el('span', { text: c.hdr })])
@@ -939,7 +970,40 @@ function renderResultTable() {
     frag.appendChild(tr);
   }
   ui.tbody.replaceChildren(frag);
+  renderMobileResultCards(filteredRows, activeCols);
   if (filteredRows.length > MAX_RENDER) ui.resultCount.textContent = `Showing ${MAX_RENDER.toLocaleString()} of ${filteredRows.length.toLocaleString()} rows`;
+}
+
+function renderMobileResultCards(filteredRows, activeCols) {
+  if (!ui.mobileCards) return;
+  const MAX_CARDS = 250;
+  const cardFrag = document.createDocumentFragment();
+  for (const row of filteredRows.slice(0, MAX_CARDS)) {
+    const res = resolveResultLabel(row);
+    const badgeCls = res.isPass ? 'dc-badge--matched' : row.statusKey === 'diff' ? 'dc-badge--diff' : row.statusKey === 'only-one' ? 'dc-badge--only' : 'dc-badge--partial';
+    const cardTone = res.isPass ? 'dc-m-card--matched' : row.statusKey === 'diff' ? 'dc-m-card--diff' : row.statusKey === 'only-one' ? 'dc-m-card--only' : 'dc-m-card--partial';
+    const detailCols = activeCols.filter((c) => c.id !== '__key' && c.id !== '__status' && c.id !== '__found');
+    cardFrag.appendChild(el('article', { class: `dc-m-card ${cardTone}` }, [
+      el('div', { class: 'dc-m-card__top' }, [
+        el('div', { class: 'dc-m-card__key', text: row.displayKey || '—' }),
+        el('span', { class: `dc-badge ${badgeCls}`, text: res.text }),
+      ]),
+      el('div', { class: 'dc-m-card__meta' }, [
+        el('span', { text: `Found: ${row.foundInStr || '—'}` }),
+        row.missingStr && row.missingStr !== '—' ? el('span', { text: `· Missing: ${row.missingStr}` }) : null,
+      ]),
+      detailCols.length
+        ? el('div', { class: 'dc-m-card__grid' }, detailCols.map((c) => {
+            const val = getCellPlainValue(row, c) || '—';
+            return el('div', { class: 'dc-m-kv' }, [
+              el('span', { class: 'dc-m-kv__k', text: c.label }),
+              el('span', { class: `dc-m-kv__v${(c.id === '__calc_diff' && row.hasValueDiff) ? ' dc-cell-diff' : ''}`, text: val }),
+            ]);
+          }))
+        : null,
+    ]));
+  }
+  ui.mobileCards.replaceChildren(cardFrag);
 }
 
 function buildExportMatrix() {
@@ -1061,7 +1125,54 @@ ui.exportXlsxBtn?.addEventListener('click', () => {
 });
 document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runComparison(); } });
 
+// Card View vs Table View switcher, Export Action Dropdown & Bottom App Dock
+ui.viewSwitch?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-dc-view]');
+  if (!btn) return;
+  setResultView(btn.dataset.dcView);
+});
+
+const toggleDcActionsMenu = (open) => {
+  if (!ui.actionsWrap) return;
+  const next = open !== undefined ? open : !ui.actionsWrap.classList.contains('is-open');
+  ui.actionsWrap.classList.toggle('is-open', next);
+  ui.actionsBtn?.setAttribute('aria-expanded', String(next));
+};
+
+ui.actionsBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleDcActionsMenu();
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (ui.actionsWrap?.classList.contains('is-open') && !ui.actionsWrap.contains(e.target)) {
+    toggleDcActionsMenu(false);
+  }
+});
+
+ui.actionsMenu?.addEventListener('click', (e) => {
+  const actBtn = e.target.closest('[data-dc-action]');
+  if (!actBtn || actBtn.disabled) return;
+  toggleDcActionsMenu(false);
+  const act = actBtn.dataset.dcAction;
+  if (act === 'copy') ui.copyBtn?.click();
+  else if (act === 'csv') ui.exportCsvBtn?.click();
+  else if (act === 'xlsx') ui.exportXlsxBtn?.click();
+});
+
+for (const dockBtn of document.querySelectorAll('.dc-mobile-dock [data-dc-jump]')) {
+  dockBtn.addEventListener('click', () => {
+    const target = document.getElementById(dockBtn.dataset.dcJump);
+    for (const b of document.querySelectorAll('.dc-mobile-dock [data-dc-jump]')) {
+      b.classList.toggle('is-active', b === dockBtn);
+    }
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+ui.dockCompareBtn?.addEventListener('click', () => runComparison());
+
 applyPresetConfig(ui.presetSelect?.value || 'all-union');
+enhanceSelect(ui.statusFilter, 'Filter Match Status');
 updateGoogleAuthButton();
 renderSourcesGrid();
 updateReadyStatus();
