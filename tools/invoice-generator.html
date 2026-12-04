@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' https: data:; connect-src 'self' data: blob:; object-src 'none'; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none';">
+  <title>Invoice, PO &amp; Receipt Generator — A4 Studio &amp; Multi-Page PDF</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg?v=6">
+  <script src="../assets/js/theme-boot.js"></script>
+  <link rel="stylesheet" href="../assets/css/app.css?v=3">
+  <link rel="stylesheet" href="../assets/css/invoice-generator.css?v=1">
+  <script type="module" src="../assets/js/invoice-generator.js?v=1"></script>
+</head>
+<body class="brand-dark" data-base="../">
+  <main class="page page--invoice">
+    <!-- Top Studio Header -->
+    <header class="ig-head">
+      <div class="ig-head__left">
+        <div class="page-head__eyebrow">
+          <span class="badge badge--accent">INVOICE STUDIO</span>
+          <span class="badge" id="ig-template-badge">PURCHASE ORDER</span>
+          <span class="badge" id="ig-page-count-badge">1 A4 Page</span>
+          <span class="hint" id="ig-status-hint">Click any text on the A4 preview to edit inline</span>
+        </div>
+        <h1>Invoice, Purchase Order &amp; Receipt Studio</h1>
+        <p class="ig-head__sub">Design multi-page A4 Invoices, Purchase Orders, and Receipts with live inline rich-text editing, custom tables, logos, signatures, borders, typography, and PDF/DOCX import.</p>
+      </div>
+
+      <div class="ig-head__actions">
+        <div class="ig-tpl-pills" role="group" aria-label="Document templates">
+          <button class="ig-tpl-pill" type="button" data-tpl="invoice" id="ig-pill-invoice">Invoice</button>
+          <button class="ig-tpl-pill is-active" type="button" data-tpl="po" id="ig-pill-po">Purchase Order</button>
+          <button class="ig-tpl-pill" type="button" data-tpl="receipt" id="ig-pill-receipt">Receipt</button>
+        </div>
+
+        <button class="btn btn--sm" type="button" id="ig-sample-po-btn" title="Load Kamtron Office 365 A3 Purchase Order sample">Load Kamtron PO</button>
+        <button class="btn btn--sm" type="button" id="ig-quick-upload-btn" title="Upload PDF, DOCX, or DOC to auto-fill template">Upload PDF / DOC</button>
+        <input type="file" id="ig-file-input" accept=".pdf,.docx,.doc,.txt,.rtf,.json" hidden>
+
+        <button class="btn btn--sm" type="button" id="ig-undo-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button class="btn btn--sm" type="button" id="ig-redo-btn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+        <button class="btn btn--sm" type="button" id="ig-export-json-btn" title="Save template state as JSON">Save JSON</button>
+        <button class="btn btn--sm btn--danger" type="button" id="ig-reset-btn" title="Reset current template to defaults">Reset</button>
+        <button class="btn btn--sm" type="button" id="ig-print-pdf-btn" title="Open native vector A4 Print / Save as PDF">Print / Vector PDF</button>
+        <button class="btn btn--sm btn--primary" type="button" id="ig-download-pdf-btn" title="Download multi-page A4 PDF file directly">Download PDF</button>
+      </div>
+    </header>
+
+    <div class="alert alert--error ig-error" id="ig-error-banner" hidden></div>
+
+    <!-- Split Workspace: Left Studio Controls + Right Multi-View A4 Preview -->
+    <div class="ig-workspace">
+      <!-- LEFT: Studio Controls -->
+      <aside class="card ig-editor" aria-label="Document editor controls">
+        <nav class="ig-tabs" role="tablist" aria-label="Editor sections">
+          <button class="ig-tab is-active" type="button" role="tab" aria-selected="true" data-tab="import">Import &amp; Tpl</button>
+          <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="header">Header &amp; Logo</button>
+          <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="content">Content &amp; Pages</button>
+          <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="table">Table</button>
+          <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="signature">Signature</button>
+          <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="design">Design</button>
+        </nav>
+
+        <div class="ig-panel-scroll">
+          <!-- TAB 1: Import & Templates -->
+          <section class="ig-tab-panel is-active" data-panel="import">
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>3 Prebuilt Templates</h3>
+                <span class="hint">Switch anytime</span>
+              </div>
+              <div class="ig-tpl-cards">
+                <button class="ig-tpl-card" type="button" data-select-tpl="invoice">
+                  <strong>Tax Invoice</strong>
+                  <span>Bill To, Invoice #, Due Date, HSN/Qty/Rate, GST &amp; Bank Details</span>
+                </button>
+                <button class="ig-tpl-card is-active" type="button" data-select-tpl="po">
+                  <strong>Purchase Order (PO)</strong>
+                  <span>Vendor block, Subject, Item table, Order Terms &amp; Signatory</span>
+                </button>
+                <button class="ig-tpl-card" type="button" data-select-tpl="receipt">
+                  <strong>Payment Receipt</strong>
+                  <span>Received From, Receipt #, Payment Mode, PAID stamp &amp; Balance</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Import Existing PDF / DOCX / DOC</h3>
+                <span class="hint">Auto-extracts text, table &amp; images</span>
+              </div>
+              <div class="ig-dropzone" id="ig-dropzone" tabindex="0" role="button" aria-label="Upload PDF, DOCX, or DOC file">
+                <strong>Drop PDF, DOCX, DOC, or JSON here</strong>
+                <span>or click to browse · client-side parsing (files never leave your browser)</span>
+                <button class="btn btn--sm btn--primary" type="button" id="ig-dropzone-btn">Choose File</button>
+              </div>
+
+              <div class="ig-import-summary" id="ig-import-summary" hidden>
+                <div class="ig-import-summary__top">
+                  <span class="badge badge--accent" id="ig-import-format">DOCX</span>
+                  <strong id="ig-import-filename">document.docx</strong>
+                  <span class="hint" id="ig-import-stats"></span>
+                </div>
+                <div class="ig-import-actions">
+                  <label class="check ig-check"><input type="checkbox" id="ig-import-autoswitch" checked> <span>Auto-switch template</span></label>
+                  <button class="btn btn--xs btn--primary" type="button" id="ig-reapply-import-btn">Re-apply Data</button>
+                  <button class="btn btn--xs" type="button" id="ig-toggle-raw-btn">Show Extracted Text</button>
+                </div>
+                <div class="ig-extracted-images" id="ig-extracted-images" hidden></div>
+                <textarea class="ig-textarea ig-raw-text" id="ig-raw-text" rows="7" readonly hidden></textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: Header & Logo -->
+          <section class="ig-tab-panel" data-panel="header" hidden>
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Header Layout &amp; Branding</h3>
+              </div>
+              <div class="ig-grid-2">
+                <div class="ig-field">
+                  <label class="label" for="ig-header-layout">Header Style</label>
+                  <select class="select select--sm" id="ig-header-layout">
+                    <option value="center">Centered Classic</option>
+                    <option value="split-left">Logo Left + Info Right</option>
+                    <option value="split-right">Info Left + Logo Right</option>
+                    <option value="banner">Full Color Banner</option>
+                  </select>
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-logo-align">Logo Alignment</label>
+                  <select class="select select--sm" id="ig-logo-align">
+                    <option value="center">Center</option>
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="ig-logo-box">
+                <div class="ig-logo-preview" id="ig-logo-preview-thumb">No Logo</div>
+                <div class="ig-logo-controls">
+                  <div class="row gap-2">
+                    <button class="btn btn--xs btn--primary" type="button" id="ig-upload-logo-btn">Upload Logo</button>
+                    <button class="btn btn--xs btn--danger" type="button" id="ig-remove-logo-btn">Remove</button>
+                    <input type="file" id="ig-logo-input" accept="image/*" hidden>
+                  </div>
+                  <label class="check ig-check"><input type="checkbox" id="ig-show-logo"> <span>Show Logo in Header</span></label>
+                </div>
+              </div>
+
+              <div class="ig-grid-2">
+                <div class="ig-field">
+                  <label class="label" for="ig-logo-width">Logo Width (<span id="ig-logo-width-val">88</span>px)</label>
+                  <input type="range" id="ig-logo-width" min="36" max="240" value="88">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-logo-radius">Logo Radius (<span id="ig-logo-radius-val">4</span>px)</label>
+                  <input type="range" id="ig-logo-radius" min="0" max="40" value="4">
+                </div>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Organization / Header Context</h3>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-org-name">Organization Name</label>
+                <input class="input input--sm" id="ig-org-name" type="text">
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-org-sub">Subtitle / Unit Line</label>
+                <input class="input input--sm" id="ig-org-sub" type="text">
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-org-addr">Address</label>
+                <textarea class="ig-textarea" id="ig-org-addr" rows="2"></textarea>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-org-meta">Contact / GSTIN / Email (Optional)</label>
+                <input class="input input--sm" id="ig-org-meta" type="text" placeholder="e.g. GSTIN: 06ABCDE1234F1Z5 · accounts@org.com">
+              </div>
+
+              <div class="ig-grid-3">
+                <div class="ig-field">
+                  <label class="label" for="ig-header-bg">Header BG</label>
+                  <div class="ig-color-row">
+                    <input type="color" id="ig-header-bg" value="#ffffff">
+                    <button class="btn btn--xs" type="button" id="ig-header-bg-clear">Clear</button>
+                  </div>
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-header-text">Header Text</label>
+                  <input type="color" id="ig-header-text" value="#1f3763">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-header-border-color">Divider Color</label>
+                  <input type="color" id="ig-header-border-color" value="#1f3763">
+                </div>
+              </div>
+              <label class="check ig-check"><input type="checkbox" id="ig-header-border"> <span>Show Header Bottom Divider Line</span></label>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Document Metadata Fields</h3>
+                <button class="btn btn--xs btn--primary" type="button" id="ig-add-meta-btn">+ Add Field</button>
+              </div>
+              <div class="ig-meta-list" id="ig-meta-list"></div>
+            </div>
+          </section>
+
+          <!-- TAB 3: Content & Pages -->
+          <section class="ig-tab-panel" data-panel="content" hidden>
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Document Title &amp; Recipient</h3>
+              </div>
+              <div class="ig-grid-2">
+                <div class="ig-field">
+                  <label class="label" for="ig-doc-title">Document Title</label>
+                  <input class="input input--sm" id="ig-doc-title" type="text">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-rec-heading">Recipient Heading</label>
+                  <input class="input input--sm" id="ig-rec-heading" type="text">
+                </div>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-rec-name">Recipient / Vendor / Client Name</label>
+                <input class="input input--sm" id="ig-rec-name" type="text">
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-rec-addr">Recipient Address</label>
+                <textarea class="ig-textarea" id="ig-rec-addr" rows="2"></textarea>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-rec-extra">Recipient GSTIN / Phone / Email (Optional)</label>
+                <input class="input input--sm" id="ig-rec-extra" type="text">
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Body Context &amp; Terms</h3>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-subject">Subject / Reference Line</label>
+                <input class="input input--sm" id="ig-subject" type="text">
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-salutation">Salutation</label>
+                <input class="input input--sm" id="ig-salutation" type="text">
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-intro">Introductory Paragraph (supports HTML / inline edit)</label>
+                <textarea class="ig-textarea" id="ig-intro" rows="3"></textarea>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-terms-title">Terms Section Heading</label>
+                <input class="input input--sm" id="ig-terms-title" type="text">
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-terms">Order Terms &amp; Conditions / Notes</label>
+                <textarea class="ig-textarea" id="ig-terms" rows="5"></textarea>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-closing">Closing Line &amp; Regards</label>
+                <textarea class="ig-textarea" id="ig-closing" rows="2"></textarea>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-footer-text">Page Footer Text</label>
+                <input class="input input--sm" id="ig-footer-text" type="text">
+              </div>
+              <div class="row gap-2">
+                <label class="check ig-check"><input type="checkbox" id="ig-show-footer"> <span>Show Footer</span></label>
+                <label class="check ig-check"><input type="checkbox" id="ig-show-pagenum"> <span>Show Page Numbers (Page X of Y)</span></label>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Multi-Page A4 Controls</h3>
+                <button class="btn btn--xs btn--primary" type="button" id="ig-add-extra-page-btn">+ Add Extra Page</button>
+              </div>
+              <div class="ig-checks-col">
+                <label class="check ig-check"><input type="checkbox" id="ig-break-terms"> <span>Start Terms &amp; Conditions on a New A4 Page</span></label>
+                <label class="check ig-check"><input type="checkbox" id="ig-break-sig"> <span>Start Signature Block on a New A4 Page</span></label>
+              </div>
+              <div class="ig-extra-pages-list" id="ig-extra-pages-list"></div>
+            </div>
+          </section>
+
+          <!-- TAB 4: Table -->
+          <section class="ig-tab-panel" data-panel="table" hidden>
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Columns (Add / Rename / Delete)</h3>
+                <button class="btn btn--xs btn--primary" type="button" id="ig-add-col-btn">+ Add Column</button>
+              </div>
+              <div class="ig-cols-list" id="ig-cols-list"></div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Line Item Rows (Add / Update / Delete)</h3>
+                <div class="row gap-2">
+                  <label class="check ig-check" title="Auto multiply Qty × Unit Price into Total"><input type="checkbox" id="ig-auto-calc"> <span>Auto Qty×Price</span></label>
+                  <button class="btn btn--xs btn--primary" type="button" id="ig-add-row-btn">+ Add Row</button>
+                </div>
+              </div>
+              <div class="ig-rows-list" id="ig-rows-list"></div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Summary Rows (Subtotal / GST / Total)</h3>
+                <button class="btn btn--xs btn--primary" type="button" id="ig-add-summary-btn">+ Add Summary</button>
+              </div>
+              <div class="ig-summary-list" id="ig-summary-list"></div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Table Style &amp; Borders</h3>
+              </div>
+              <div class="ig-grid-3">
+                <div class="ig-field">
+                  <label class="label" for="ig-tbl-hdr-bg">Header BG</label>
+                  <input type="color" id="ig-tbl-hdr-bg" value="#1f3763">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-tbl-hdr-txt">Header Text</label>
+                  <input type="color" id="ig-tbl-hdr-txt" value="#ffffff">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-tbl-border-color">Border Color</label>
+                  <input type="color" id="ig-tbl-border-color" value="#cbd5e1">
+                </div>
+              </div>
+              <div class="ig-grid-3">
+                <div class="ig-field">
+                  <label class="label" for="ig-tbl-border-style">Table Borders</label>
+                  <select class="select select--sm" id="ig-tbl-border-style">
+                    <option value="all">All Grid Borders</option>
+                    <option value="horizontal">Horizontal Rows Only</option>
+                    <option value="outer">Outer Box Only</option>
+                    <option value="none">Borderless</option>
+                  </select>
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-tbl-border-w">Border Width (<span id="ig-tbl-border-w-val">1</span>px)</label>
+                  <input type="range" id="ig-tbl-border-w" min="1" max="3" step="1" value="1">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-tbl-pad">Cell Padding (<span id="ig-tbl-pad-val">7</span>px)</label>
+                  <input type="range" id="ig-tbl-pad" min="4" max="14" step="1" value="7">
+                </div>
+              </div>
+              <div class="ig-grid-2">
+                <label class="check ig-check"><input type="checkbox" id="ig-tbl-striped"> <span>Striped Alternate Rows</span></label>
+                <div class="ig-field">
+                  <label class="label" for="ig-currency-symbol">Currency Symbol</label>
+                  <input class="input input--sm" id="ig-currency-symbol" type="text" value="₹" maxlength="6">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 5: Signature -->
+          <section class="ig-tab-panel" data-panel="signature" hidden>
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Authorized Signatory</h3>
+                <label class="check ig-check"><input type="checkbox" id="ig-sig-show"> <span>Show Signature</span></label>
+              </div>
+              <div class="ig-grid-2">
+                <div class="ig-field">
+                  <label class="label" for="ig-sig-for">For Company Label</label>
+                  <input class="input input--sm" id="ig-sig-for" type="text">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-sig-title">Signatory Title</label>
+                  <input class="input input--sm" id="ig-sig-title" type="text">
+                </div>
+              </div>
+              <div class="ig-grid-3">
+                <div class="ig-field">
+                  <label class="label" for="ig-sig-align">Alignment</label>
+                  <select class="select select--sm" id="ig-sig-align">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-sig-date">Date / Place</label>
+                  <input class="input input--sm" id="ig-sig-date" type="text" placeholder="Optional">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-sig-height">Height (<span id="ig-sig-height-val">48</span>px)</label>
+                  <input type="range" id="ig-sig-height" min="24" max="110" value="48">
+                </div>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Upload or Draw Signature</h3>
+              </div>
+              <div class="row gap-2 mb-2">
+                <button class="btn btn--xs btn--primary" type="button" id="ig-upload-sig-btn">Upload Signature Image</button>
+                <button class="btn btn--xs btn--danger" type="button" id="ig-remove-sig-btn">Clear Image</button>
+                <input type="file" id="ig-sig-input" accept="image/*" hidden>
+              </div>
+
+              <div class="ig-sig-pad-wrap">
+                <div class="ig-sig-pad-head">
+                  <span class="label">Draw Signature Here</span>
+                  <div class="row gap-2">
+                    <button class="btn btn--xs" type="button" id="ig-sig-pad-clear">Clear Pad</button>
+                    <button class="btn btn--xs btn--primary" type="button" id="ig-sig-pad-apply">Use Drawn Signature</button>
+                  </div>
+                </div>
+                <canvas id="ig-sig-canvas" width="380" height="110"></canvas>
+              </div>
+
+              <div class="ig-field">
+                <label class="label" for="ig-sig-typed">Or Typed Signature (used when no image)</label>
+                <input class="input input--sm" id="ig-sig-typed" type="text" placeholder="e.g. R. Sharma">
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Second Signatory (Optional)</h3>
+                <label class="check ig-check"><input type="checkbox" id="ig-sig2-show"> <span>Enable</span></label>
+              </div>
+              <div class="ig-grid-2">
+                <div class="ig-field">
+                  <label class="label" for="ig-sig2-label">Label</label>
+                  <input class="input input--sm" id="ig-sig2-label" type="text" value="Receiver / Vendor">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-sig2-title">Title</label>
+                  <input class="input input--sm" id="ig-sig2-title" type="text" value="Prepared By">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 6: Design, Borders, Background & Typography -->
+          <section class="ig-tab-panel" data-panel="design" hidden>
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Typography &amp; Text Formatting</h3>
+              </div>
+              <div class="ig-field">
+                <label class="label" for="ig-font-family">Font Style</label>
+                <select class="select select--sm" id="ig-font-family">
+                  <option value="Arial, Helvetica, sans-serif">Arial / Clean Corporate Sans</option>
+                  <option value="'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Modern Inter / System Sans</option>
+                  <option value="'Segoe UI', Calibri, Tahoma, sans-serif">Calibri / Segoe UI</option>
+                  <option value="Georgia, 'Times New Roman', serif">Georgia / Classic Serif</option>
+                  <option value="'Times New Roman', Times, serif">Times New Roman (Formal)</option>
+                  <option value="'Courier New', Consolas, monospace">Monospace / Ledger</option>
+                </select>
+              </div>
+
+              <div class="ig-grid-3">
+                <div class="ig-field">
+                  <label class="label" for="ig-font-size">Font Size (<span id="ig-font-size-val">12</span>px)</label>
+                  <input type="range" id="ig-font-size" min="9" max="18" step="0.5" value="12">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-letter-spacing">Letter Space (<span id="ig-letter-spacing-val">0</span>em)</label>
+                  <input type="range" id="ig-letter-spacing" min="-0.04" max="0.2" step="0.01" value="0">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-line-height">Line Space (<span id="ig-line-height-val">1.45</span>)</label>
+                  <input type="range" id="ig-line-height" min="1.05" max="2.3" step="0.05" value="1.45">
+                </div>
+              </div>
+
+              <div class="ig-global-fmt">
+                <span class="label">Global Document Style:</span>
+                <button class="ig-fmt-btn" type="button" id="ig-global-bold" title="Toggle Global Bold"><strong>B</strong></button>
+                <button class="ig-fmt-btn" type="button" id="ig-global-italic" title="Toggle Global Italic"><em>I</em></button>
+                <button class="ig-fmt-btn" type="button" id="ig-global-underline" title="Toggle Global Underline"><u>U</u></button>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Colors &amp; Background</h3>
+              </div>
+              <div class="ig-grid-3">
+                <div class="ig-field">
+                  <label class="label" for="ig-accent-color">Accent Color</label>
+                  <input type="color" id="ig-accent-color" value="#1f3763">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-text-color">Text Color</label>
+                  <input type="color" id="ig-text-color" value="#111827">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-page-bg">Page Background</label>
+                  <input type="color" id="ig-page-bg" value="#ffffff">
+                </div>
+              </div>
+
+              <div class="ig-swatches" id="ig-bg-swatches" aria-label="Page background presets">
+                <span class="label">Quick Page BG:</span>
+                <button type="button" class="ig-swatch" data-bg="#ffffff" title="Pure White" style="background:#ffffff"></button>
+                <button type="button" class="ig-swatch" data-bg="#fffdf7" title="Warm Ivory" style="background:#fffdf7"></button>
+                <button type="button" class="ig-swatch" data-bg="#f8fafc" title="Cool Slate" style="background:#f8fafc"></button>
+                <button type="button" class="ig-swatch" data-bg="#f0f9ff" title="Ice Blue" style="background:#f0f9ff"></button>
+                <button type="button" class="ig-swatch" data-bg="#f0fdf4" title="Mint Paper" style="background:#f0fdf4"></button>
+                <button type="button" class="ig-swatch" data-bg="#fef2f2" title="Soft Rose" style="background:#fef2f2"></button>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Page Borders &amp; Margins</h3>
+              </div>
+              <div class="ig-grid-2">
+                <div class="ig-field">
+                  <label class="label" for="ig-page-border-style">Page Border</label>
+                  <select class="select select--sm" id="ig-page-border-style">
+                    <option value="none">None</option>
+                    <option value="solid">Solid Frame</option>
+                    <option value="double">Double Classic Frame</option>
+                    <option value="dashed">Dashed Frame</option>
+                  </select>
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-page-border-color">Border Color</label>
+                  <input type="color" id="ig-page-border-color" value="#1f3763">
+                </div>
+              </div>
+              <div class="ig-grid-3">
+                <div class="ig-field">
+                  <label class="label" for="ig-page-border-w">Border (<span id="ig-page-border-w-val">2</span>px)</label>
+                  <input type="range" id="ig-page-border-w" min="1" max="8" value="2">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-page-border-r">Radius (<span id="ig-page-border-r-val">0</span>px)</label>
+                  <input type="range" id="ig-page-border-r" min="0" max="20" value="0">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-page-padding">Margin (<span id="ig-page-padding-val">14</span>mm)</label>
+                  <input type="range" id="ig-page-padding" min="8" max="26" value="14">
+                </div>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Watermark / Stamp</h3>
+              </div>
+              <div class="ig-grid-2">
+                <div class="ig-field">
+                  <label class="label" for="ig-watermark">Watermark Text</label>
+                  <input class="input input--sm" id="ig-watermark" type="text" placeholder="e.g. PAID, DRAFT, ORIGINAL">
+                </div>
+                <div class="ig-field">
+                  <label class="label" for="ig-watermark-op">Opacity (<span id="ig-watermark-op-val">8</span>%)</label>
+                  <input type="range" id="ig-watermark-op" min="2" max="30" value="8">
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- RIGHT: Live Multi-View A4 Preview + Inline Rich-Text Toolbar -->
+      <section class="ig-preview-pane" aria-label="A4 Document Preview">
+        <div class="ig-preview-toolbar">
+          <div class="ig-view-group" role="group" aria-label="Preview view modes">
+            <button class="ig-view-btn is-active" type="button" data-view="single" id="ig-view-single">A4 Pages</button>
+            <button class="ig-view-btn" type="button" data-view="grid" id="ig-view-grid">Multi-Page Grid</button>
+            <button class="ig-view-btn" type="button" data-view="fit" id="ig-view-fit">Fit Width</button>
+          </div>
+
+          <div class="ig-zoom-group">
+            <button class="btn btn--xs" type="button" id="ig-zoom-out" title="Zoom out">−</button>
+            <span class="ig-zoom-label" id="ig-zoom-label">85%</span>
+            <button class="btn btn--xs" type="button" id="ig-zoom-in" title="Zoom in">+</button>
+          </div>
+
+          <!-- Inline Rich-Text Formatting Bar -->
+          <div class="ig-inline-bar" id="ig-inline-bar" role="toolbar" aria-label="Inline text formatting">
+            <button class="ig-fmt-btn" type="button" data-cmd="bold" title="Bold selection (Ctrl+B)"><strong>B</strong></button>
+            <button class="ig-fmt-btn" type="button" data-cmd="italic" title="Italic selection (Ctrl+I)"><em>I</em></button>
+            <button class="ig-fmt-btn" type="button" data-cmd="underline" title="Underline selection (Ctrl+U)"><u>U</u></button>
+            <button class="ig-fmt-btn" type="button" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+            <span class="ig-bar-sep"></span>
+            <label class="ig-inline-color" title="Inline text color">
+              <span>A</span>
+              <input type="color" id="ig-inline-color" value="#1f3763">
+            </label>
+            <span class="ig-bar-sep"></span>
+            <button class="ig-fmt-btn" type="button" data-cmd="justifyLeft" title="Align Left">L</button>
+            <button class="ig-fmt-btn" type="button" data-cmd="justifyCenter" title="Align Center">C</button>
+            <button class="ig-fmt-btn" type="button" data-cmd="justifyRight" title="Align Right">R</button>
+            <button class="ig-fmt-btn" type="button" data-cmd="insertUnorderedList" title="Bullet List">• List</button>
+            <button class="ig-fmt-btn" type="button" data-cmd="insertOrderedList" title="Numbered List">1. List</button>
+            <button class="ig-fmt-btn" type="button" data-cmd="removeFormat" title="Clear formatting">Tx</button>
+          </div>
+        </div>
+
+        <!-- Scrollable A4 Stage -->
+        <div class="ig-stage" id="ig-stage" data-view="single">
+          <div class="ig-pages-container" id="ig-pages-container"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Offscreen measurement host for exact A4 pagination -->
+    <div class="ig-measure-host" id="ig-measure-host" aria-hidden="true"></div>
+  </main>
+</body>
+</html>

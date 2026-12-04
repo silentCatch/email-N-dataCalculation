@@ -53,6 +53,7 @@ const ICON_PATHS = {
   'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/>',
   compare: '<rect x="2" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="4" width="8" height="16" rx="1.5"/><path d="M10 9h4M10 15h4"/>',
   mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  receipt: '<path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 3 2V2l-3 2-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
 };
 
 export function icon(name, size = 16) {
@@ -203,6 +204,7 @@ export const HOME_URL = 'https://cutcompress.com/index-nuron';
 export const TOOLS = [
   { id: 'data-calculation', href: '/', name: 'Data Calculation', icon: 'compare', tagline: 'Compare 2–12 sheets & Excel', more: true },
   { id: 'email-dashboard', href: 'email-dashboard.html', name: 'Email Dashboard', icon: 'mail', tagline: 'Gmail analytics · org counts · replies', more: true },
+  { id: 'invoice-generator', href: 'invoice-generator.html', name: 'Invoice Generator', icon: 'receipt', tagline: 'Invoice · PO · Receipt A4 & PDF studio', more: true },
   { id: 'column-extractor', href: 'https://cutcompress.com/tools/column-extractor', name: 'Column Extractor', icon: 'table', tagline: 'Table code → custom columns', more: true },
   { id: 'comma-separator', href: 'https://cutcompress.com/tools/comma-separator', name: 'Comma Separator', icon: 'split', tagline: 'List → delimited string' },
   { id: 'json-formatter', href: 'https://cutcompress.com/tools/json-formatter', name: 'JSON Formatter', icon: 'sliders', tagline: 'Format · validate · minify' },
