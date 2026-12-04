@@ -1,0 +1,16 @@
+# Local Server Run Commands (Email & Data Calculation + Invoice Generator)
+
+# Option 1: Run on port 8085 (recommended since port 8000 is in use)
+cd C:\Users\SAMIR\Music\Email-nd-dataCalculations
+python -m http.server 8085 --bind 127.0.0.1
+
+# Open in Browser:
+# Home (Data Calculation): http://127.0.0.1:8085/
+# Invoice / PO / Receipt Generator: http://127.0.0.1:8085/tools/invoice-generator.html
+# Email Dashboard: http://127.0.0.1:8085/tools/email-dashboard.html
+
+# Option 2: Run on any other custom port (e.g. 9000)
+# python -m http.server 9000 --bind 127.0.0.1
+
+# Option 3: Using Node.js (if Python is not available)
+# npx --yes http-server -a 127.0.0.1 -p 8085
