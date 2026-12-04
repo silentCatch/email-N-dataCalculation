@@ -106,6 +106,26 @@ export async function readGoogleSpreadsheetValues(spreadsheetId, sheetTitle, { a
   return Array.isArray(data?.values) ? data.values : [];
 }
 
+export async function tryFetchPublicGoogleXlsx(spreadsheetId) {
+  const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/export?format=xlsx`;
+  let res;
+  try {
+    res = await fetch(url, { mode: 'cors' });
+  } catch {
+    return null;
+  }
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!res.ok || ct.includes('text/html')) return null;
+  try {
+    const buf = await res.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    if (u8.length < 4 || u8[0] !== 0x50 || u8[1] !== 0x4b) return null;
+    return buf;
+  } catch {
+    return null;
+  }
+}
+
 export async function tryFetchPublicGoogleCsv(spreadsheetId, { gid = '', sheetTitle = '' } = {}) {
   const params = new URLSearchParams({ tqx: 'out:csv' });
   if (sheetTitle) params.set('sheet', sheetTitle);

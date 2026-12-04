@@ -9,8 +9,9 @@ import {
   disconnectGoogleSheetsReader,
   readGoogleSpreadsheetMeta,
   readGoogleSpreadsheetValues,
+  tryFetchPublicGoogleXlsx,
   tryFetchPublicGoogleCsv,
-} from './google-sheets.js';
+} from './google-sheets.js?v=2';
 
 const pageBase = document.body?.dataset.base ?? (location.pathname.includes('/tools/') ? '../' : '');
 initPage({ active: 'data-calculation', base: pageBase });
@@ -138,8 +139,7 @@ function normalizeHeaderRow(rawRows) {
 
 function getActiveTabName(src) {
   if (src.selectedTab && src.sheetData.has(src.selectedTab)) return src.selectedTab;
-  if (src.tabs.length && src.sheetData.has(src.tabs[0].name)) return src.tabs[0].name;
-  return src.sheetData.keys().next().value || '';
+  return '';
 }
 
 function getSourceTable(src) {
@@ -321,12 +321,17 @@ function refreshSharedColumnsDatalist() {
 }
 
 function updateReadyStatus() {
+  const readyCount = state.sources.filter((s) => getSourceTable(s) !== null && Boolean(s.keyColumn?.trim())).length;
   const loadedCount = state.sources.filter((s) => getSourceTable(s) !== null).length;
   ui.sourceCount.textContent = `${state.sources.length} / ${MAX_SOURCES} Sources`;
   ui.addSourceBtn.disabled = state.sources.length >= MAX_SOURCES;
-  ui.readyHint.textContent = loadedCount < 2
-    ? `Load ${2 - loadedCount} more source${2 - loadedCount === 1 ? '' : 's'} to compare`
-    : `${loadedCount} sources ready · Pick condition & click Compare Now`;
+  if (loadedCount < 2) {
+    ui.readyHint.textContent = `Load ${2 - loadedCount} more source${2 - loadedCount === 1 ? '' : 's'} to compare`;
+  } else if (readyCount < 2) {
+    ui.readyHint.textContent = 'Select tab and compare column for at least 2 sources';
+  } else {
+    ui.readyHint.textContent = `${readyCount} sources ready · Pick condition & click Compare Now`;
+  }
   refreshSharedColumnsDatalist();
 }
 
@@ -389,6 +394,7 @@ async function fetchGoogleTab(src, tabTitle, { allowPrompt = false } = {}) {
       ? await readGoogleSpreadsheetValues(src.spreadsheetId, tabTitle, { allowPrompt })
       : parseDelimitedText(await tryFetchPublicGoogleCsv(src.spreadsheetId, { sheetTitle: tabTitle }));
     src.sheetData.set(tabTitle, normalizeHeaderRow(rawRows));
+    if (!src.tabs.some((t) => t.name === tabTitle)) src.tabs.push({ name: tabTitle, sheetId: tabTitle });
     src.selectedTab = tabTitle;
     autoPickKeyColumn(src);
   } catch (err) {
@@ -410,7 +416,11 @@ async function loadSourceUrl(src, { allowPrompt = false } = {}) {
     const gInfo = parseGoogleSpreadsheetUrl(url);
     if (gInfo) {
       src.kind = 'gsheet';
+      const prevSid = src.spreadsheetId;
       src.spreadsheetId = gInfo.spreadsheetId;
+      if ((prevSid && prevSid !== gInfo.spreadsheetId) || /^gid:\d+$/.test(src.selectedTab || '')) {
+        src.selectedTab = '';
+      }
       src.sheetData.clear(); src.tabs = [];
       const auth = getGoogleReadAuthState();
       if (auth.connected || allowPrompt) {
@@ -429,12 +439,34 @@ async function loadSourceUrl(src, { allowPrompt = false } = {}) {
         src.sheetData.set(targetTab, normalizeHeaderRow(await readGoogleSpreadsheetValues(gInfo.spreadsheetId, targetTab, { allowPrompt })));
         src.selectedTab = targetTab;
       } else {
-        const csvText = await tryFetchPublicGoogleCsv(gInfo.spreadsheetId, { gid: gInfo.gid, sheetTitle: src.selectedTab || '' });
-        const tabName = src.selectedTab || (gInfo.gid ? `gid:${gInfo.gid}` : 'Sheet1');
-        src.tabs = [{ name: tabName, sheetId: gInfo.gid || tabName }];
-        src.sheetData.set(tabName, normalizeHeaderRow(parseDelimitedText(csvText)));
-        src.selectedTab = tabName;
-        src.fileName = `Google Sheet (${gInfo.spreadsheetId.slice(0, 8)}…)`;
+        const xlsxBuf = await tryFetchPublicGoogleXlsx(gInfo.spreadsheetId);
+        if (xlsxBuf) {
+          const parsed = await parseXlsxBuffer(xlsxBuf);
+          for (const sh of parsed.sheets) {
+            src.tabs.push({ name: sh.name, sheetId: sh.name });
+            src.sheetData.set(sh.name, normalizeHeaderRow(sh.rows));
+          }
+          let targetTab = src.tabs[0]?.name || 'Sheet1';
+          if (src.selectedTab && src.tabs.some((t) => t.name.toLowerCase() === src.selectedTab.toLowerCase())) {
+            targetTab = src.tabs.find((t) => t.name.toLowerCase() === src.selectedTab.toLowerCase()).name;
+          } else if (gInfo.gid && gInfo.gid !== '0' && src.tabs.length > 1) {
+            try {
+              const gidRows = normalizeHeaderRow(parseDelimitedText(await tryFetchPublicGoogleCsv(gInfo.spreadsheetId, { gid: gInfo.gid })));
+              const gidSig = gidRows.headers.join('|').toLowerCase();
+              const matched = src.tabs.find((t) => (src.sheetData.get(t.name)?.headers.join('|').toLowerCase() || '') === gidSig);
+              if (matched) targetTab = matched.name;
+            } catch {}
+          }
+          src.selectedTab = targetTab;
+          src.fileName = `Google Sheet (${src.tabs.length} tab${src.tabs.length === 1 ? '' : 's'})`;
+        } else {
+          const csvText = await tryFetchPublicGoogleCsv(gInfo.spreadsheetId, { gid: gInfo.gid, sheetTitle: src.selectedTab || '' });
+          const tabName = src.selectedTab || (gInfo.gid ? `gid:${gInfo.gid}` : 'Sheet1');
+          src.tabs = [{ name: tabName, sheetId: gInfo.gid || tabName }];
+          src.sheetData.set(tabName, normalizeHeaderRow(parseDelimitedText(csvText)));
+          src.selectedTab = tabName;
+          src.fileName = `Google Sheet (${gInfo.spreadsheetId.slice(0, 8)}…)`;
+        }
       }
       autoPickKeyColumn(src);
       toast(`Loaded Google Sheet "${src.label}"`);
@@ -472,9 +504,6 @@ function renderSourcesGrid() {
   const cards = state.sources.map((src, idx) => {
     const color = SOURCE_COLORS[idx % SOURCE_COLORS.length];
     const tbl = getSourceTable(src);
-    const activeTab = getActiveTabName(src);
-    const tabListId = `dc-tabs-${src.uid}`;
-    const colListId = `dc-cols-${src.uid}`;
 
     const fileInput = el('input', {
       type: 'file', class: 'dc-file-input', accept: '.xlsx,.xlsm,.csv,.tsv,.txt',
@@ -485,41 +514,90 @@ function renderSourcesGrid() {
       oninput: (e) => { src.url = e.target.value; },
       onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); loadSourceUrl(src, { allowPrompt: getGoogleReadAuthState().connected }); } },
     });
-    const tabInput = el('input', {
-      type: 'text', class: 'input', list: tabListId, placeholder: 'Tab name (e.g. Sheet1)', value: src.selectedTab || activeTab,
-      oninput: (e) => {
-        src.selectedTab = e.target.value;
-        if (src.sheetData.has(src.selectedTab)) { autoPickKeyColumn(src); renderSourcesGrid(); updateReadyStatus(); }
-      },
-      onchange: (e) => {
-        const nextTab = e.target.value.trim();
-        src.selectedTab = nextTab;
-        if (src.kind === 'gsheet' && src.spreadsheetId && nextTab) fetchGoogleTab(src, nextTab, { allowPrompt: getGoogleReadAuthState().connected });
-        else if (src.sheetData.has(nextTab)) { autoPickKeyColumn(src); renderSourcesGrid(); updateReadyStatus(); }
-      },
-    });
-    const tabDatalist = el('datalist', { id: tabListId }, src.tabs.map((t) => el('option', { value: t.name })));
-    const tabSelect = src.tabs.length > 1 ? el('select', {
-      class: 'select', 'aria-label': `Select tab for ${src.label}`,
+    const tabOptions = [
+      el('option', { value: '', text: 'Select tab…', selected: !src.selectedTab }),
+      ...src.tabs.map((t) => el('option', { value: t.name, text: t.name, selected: t.name === src.selectedTab })),
+    ];
+    const tabSelect = el('select', {
+      class: 'select',
+      'aria-label': `Select tab for ${src.label}`,
+      disabled: src.tabs.length === 0,
       onchange: (e) => {
         src.selectedTab = e.target.value;
-        if (src.kind === 'gsheet' && src.spreadsheetId && !src.sheetData.has(src.selectedTab)) fetchGoogleTab(src, src.selectedTab, { allowPrompt: getGoogleReadAuthState().connected });
-        else { autoPickKeyColumn(src); renderSourcesGrid(); updateReadyStatus(); }
+        if (!src.selectedTab) {
+          src.keyColumn = '';
+          renderSourcesGrid();
+          updateReadyStatus();
+          return;
+        }
+        if (src.kind === 'gsheet' && src.spreadsheetId && !src.sheetData.has(src.selectedTab)) {
+          src.keyColumn = '';
+          fetchGoogleTab(src, src.selectedTab, { allowPrompt: getGoogleReadAuthState().connected });
+        } else {
+          const nextTbl = getSourceTable(src);
+          if (nextTbl && resolveColumnIndex(nextTbl.headers, src.keyColumn) === -1) src.keyColumn = '';
+          autoPickKeyColumn(src);
+          renderSourcesGrid();
+          updateReadyStatus();
+        }
       },
-    }, src.tabs.map((t) => el('option', { value: t.name, text: t.name, selected: t.name === (src.selectedTab || activeTab) ? '' : null }))) : null;
+    }, tabOptions);
+    tabSelect.value = src.tabs.some((t) => t.name === src.selectedTab) ? src.selectedTab : '';
+    const tabClearBtn = tabSelect.value
+      ? el('button', {
+          type: 'button',
+          class: 'dc-clear-btn',
+          title: 'Clear selected tab',
+          'aria-label': 'Clear selected tab',
+          text: '×',
+          onclick: () => {
+            src.selectedTab = '';
+            src.keyColumn = '';
+            renderSourcesGrid();
+            updateReadyStatus();
+          },
+        })
+      : null;
 
-    const colInput = el('input', {
-      type: 'text', class: 'input', list: colListId, placeholder: 'Compare column (e.g. Email, ID, A)', value: src.keyColumn,
-      oninput: (e) => { src.keyColumn = e.target.value; },
-      onchange: (e) => { src.keyColumn = e.target.value.trim(); },
-    });
-    const colDatalist = el('datalist', { id: colListId }, (tbl?.headers || []).map((h, ci) => el('option', { value: h, text: `${h} (${colIndexToLetter(ci)})` })));
-    const colSelect = tbl?.headers?.length ? el('select', {
-      class: 'select', 'aria-label': `Select compare column for ${src.label}`,
-      onchange: (e) => { src.keyColumn = e.target.value; colInput.value = src.keyColumn; },
-    }, tbl.headers.map((h) => el('option', { value: h, text: h, selected: h.toLowerCase() === src.keyColumn.toLowerCase() ? '' : null }))) : null;
+    const headers = tbl?.headers || [];
+    const matchedHeader = src.keyColumn
+      ? (headers.find((h) => h.toLowerCase() === src.keyColumn.toLowerCase()) || '')
+      : '';
+    const colOptions = [
+      el('option', { value: '', text: 'Select column…', selected: !matchedHeader }),
+      ...headers.map((h, ci) => el('option', {
+        value: h,
+        text: `${h} (${colIndexToLetter(ci)})`,
+        selected: Boolean(matchedHeader && h === matchedHeader),
+      })),
+    ];
+    const colSelect = el('select', {
+      class: 'select',
+      'aria-label': `Select compare column for ${src.label}`,
+      disabled: headers.length === 0,
+      onchange: (e) => {
+        src.keyColumn = e.target.value;
+        renderSourcesGrid();
+        updateReadyStatus();
+      },
+    }, colOptions);
+    colSelect.value = matchedHeader;
+    const colClearBtn = colSelect.value
+      ? el('button', {
+          type: 'button',
+          class: 'dc-clear-btn',
+          title: 'Clear selected column',
+          'aria-label': 'Clear selected column',
+          text: '×',
+          onclick: () => {
+            src.keyColumn = '';
+            renderSourcesGrid();
+            updateReadyStatus();
+          },
+        })
+      : null;
 
-    const statusText = src.loading ? 'Loading…' : src.error ? 'Error' : tbl ? `${tbl.dataRows.length.toLocaleString()} rows · ${tbl.headers.length} cols` : 'Not loaded';
+    const statusText = src.loading ? 'Loading…' : src.error ? 'Error' : tbl ? `${tbl.dataRows.length.toLocaleString()} rows · ${tbl.headers.length} cols` : (src.tabs.length ? 'Select tab' : 'Not loaded');
     const card = el('article', { class: `dc-source-card${tbl ? ' is-loaded' : ''}`, style: `--src-color: ${color}` }, [
       el('div', { class: 'dc-src-head' }, [
         el('div', { class: 'dc-src-title-wrap' }, [
@@ -533,7 +611,7 @@ function renderSourcesGrid() {
       ]),
       el('div', { class: 'dc-url-row' }, [
         urlInput,
-        el('button', { type: 'button', class: 'btn btn--sm', text: src.loading ? 'Loading…' : 'Load URL', disabled: src.loading ? '' : null, onclick: () => loadSourceUrl(src, { allowPrompt: getGoogleReadAuthState().connected }) }),
+        el('button', { type: 'button', class: 'btn btn--sm', text: src.loading ? 'Loading…' : 'Load URL', disabled: Boolean(src.loading), onclick: () => loadSourceUrl(src, { allowPrompt: getGoogleReadAuthState().connected }) }),
       ]),
       el('div', { class: 'dc-drop-row' }, [
         el('span', { class: 'dc-drop-row__label', text: src.fileName ? `Loaded: ${src.fileName}` : 'Drop .xlsx / .csv here or choose file' }),
@@ -541,8 +619,8 @@ function renderSourcesGrid() {
         el('button', { type: 'button', class: 'btn btn--sm', text: 'Upload File', onclick: () => fileInput.click() }),
       ]),
       el('div', { class: 'dc-src-selectors' }, [
-        el('div', { class: 'dc-src-field' }, [el('label', { text: 'Tab / Sheet Name' }), el('div', { class: 'dc-combo' }, [tabSelect, tabInput, tabDatalist])]),
-        el('div', { class: 'dc-src-field' }, [el('label', { text: 'Compare Column (Key)' }), el('div', { class: 'dc-combo' }, [colSelect, colInput, colDatalist])]),
+        el('div', { class: 'dc-src-field' }, [el('label', { text: 'Tab / Sheet Name' }), el('div', { class: 'dc-select-wrap' }, [tabSelect, tabClearBtn])]),
+        el('div', { class: 'dc-src-field' }, [el('label', { text: 'Compare Column (Key)' }), el('div', { class: 'dc-select-wrap' }, [colSelect, colClearBtn])]),
       ]),
       src.error ? el('div', { class: 'dc-src-error' }, [
         el('span', { text: src.error }),
@@ -567,7 +645,11 @@ function runComparison() {
     const rawTbl = getSourceTable(src);
     if (!rawTbl) continue;
     const tbl = horizontalMode ? transposeSheetTable(rawTbl) : rawTbl;
-    const keyIdx = resolveColumnIndex(tbl.headers, src.keyColumn.trim() || tbl.headers[0] || '');
+    if (!src.keyColumn.trim()) {
+      setCompareError(`Source ${i + 1} (“${src.label}”): Please select a Compare Column.`);
+      return;
+    }
+    const keyIdx = resolveColumnIndex(tbl.headers, src.keyColumn.trim());
     if (keyIdx === -1) {
       setCompareError(`Source ${i + 1} (“${src.label}”): Column “${src.keyColumn}” was not found in tab “${getActiveTabName(src)}”.`);
       return;
@@ -929,7 +1011,12 @@ ui.googleAuthBtn?.addEventListener('click', async () => {
     ui.googleAuthBtn.disabled = true;
     await connectGoogleSheetsReader({ forcePrompt: true });
     toast('Connected to Google Sheets');
-    const pendingAuthSources = state.sources.filter((s) => s.needsGoogleAuth && s.url.trim());
+    const pendingAuthSources = state.sources.filter((s) =>
+      s.url.trim() && (
+        s.needsGoogleAuth ||
+        (s.kind === 'gsheet' && s.tabs.length === 1 && /^gid:\d+$/.test(s.tabs[0]?.name || ''))
+      ),
+    );
     for (const src of pendingAuthSources) await loadSourceUrl(src, { allowPrompt: false });
   }
   catch (err) { toast(err?.message || 'Google sign-in cancelled.'); }
