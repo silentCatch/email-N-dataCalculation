@@ -8,8 +8,8 @@
   <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg?v=6">
   <script src="../assets/js/theme-boot.js"></script>
   <link rel="stylesheet" href="../assets/css/app.css?v=11">
-  <link rel="stylesheet" href="../assets/css/invoice-generator.css?v=6">
-  <script type="module" src="../assets/js/invoice-generator.js?v=6"></script>
+  <link rel="stylesheet" href="../assets/css/invoice-generator.css?v=7">
+  <script type="module" src="../assets/js/invoice-generator.js?v=8"></script>
 </head>
 <body class="brand-dark" data-base="../">
   <main class="page page--invoice">
@@ -35,7 +35,7 @@
 
         <div class="ig-quick-actions">
           <button class="btn btn--sm" type="button" id="ig-quick-upload-btn" title="Upload PDF, DOCX, or DOC to auto-fill template">Upload PDF / DOC</button>
-          <button class="btn btn--sm" type="button" id="ig-sample-po-btn" title="Load Kamtron Office 365 A3 Purchase Order sample">Load Kamtron PO</button>
+          <button class="btn btn--sm" type="button" id="ig-sample-po-btn" title="Load sample Office 365 A3 Purchase Order">Load Sample PO</button>
           <input type="file" id="ig-file-input" accept=".pdf,.docx,.doc,.txt,.rtf,.json" hidden>
 
           <button class="btn btn--sm" type="button" id="ig-undo-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
@@ -58,6 +58,7 @@
           <button class="ig-tab is-active" type="button" role="tab" aria-selected="true" data-tab="import">Import &amp; Tpl</button>
           <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="header">Header &amp; Logo</button>
           <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="content">Content &amp; Pages</button>
+          <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="blocks">Blocks &amp; Images</button>
           <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="table">Table</button>
           <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="signature">Signature</button>
           <button class="ig-tab" type="button" role="tab" aria-selected="false" data-tab="design">Design</button>
@@ -576,6 +577,32 @@
               </div>
             </div>
           </section>
+
+          <!-- TAB 7: Custom Blocks & Free/Wrapped Images -->
+          <section class="ig-tab-panel" data-panel="blocks" hidden>
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Insert Custom Block or Image</h3>
+                <span class="hint">Drag &amp; resize images on A4</span>
+              </div>
+              <div class="ig-insert-grid">
+                <button class="btn btn--sm btn--primary" type="button" id="ig-add-image-btn">+ Add Image</button>
+                <button class="btn btn--sm" type="button" id="ig-add-text-block-btn">+ Text Block</button>
+                <button class="btn btn--sm" type="button" id="ig-add-table-block-btn">+ Table Block</button>
+                <input type="file" id="ig-custom-image-input" accept="image/*" hidden>
+              </div>
+            </div>
+
+            <div class="ig-group">
+              <div class="ig-group__head">
+                <h3>Added Images &amp; Blocks</h3>
+                <span class="badge" id="ig-blocks-count">0 items</span>
+              </div>
+              <div class="ig-custom-blocks-list" id="ig-custom-blocks-list">
+                <p class="hint">No custom blocks or extra images yet. Click <strong>+ Add Image</strong>, <strong>+ Text Block</strong>, or <strong>+ Table Block</strong> above.</p>
+              </div>
+            </div>
+          </section>
         </div>
       </aside>
 
@@ -599,6 +626,27 @@
           <!-- Inline Rich-Text Formatting Bar -->
           <div class="ig-inline-bar" id="ig-inline-bar" role="toolbar" aria-label="Inline text formatting">
             <button class="ig-fmt-btn ig-fmt-done" type="button" id="ig-inline-done" title="Close formatting toolbar">✕ Done</button>
+            <select class="select select--sm ig-inline-select" id="ig-inline-font" title="Inline font family" aria-label="Inline font family">
+              <option value="">Font</option>
+              <option value="Arial, Helvetica, sans-serif">Arial</option>
+              <option value="'Inter', system-ui, sans-serif">Inter / Sans</option>
+              <option value="'Segoe UI', Calibri, sans-serif">Calibri</option>
+              <option value="Georgia, 'Times New Roman', serif">Georgia Serif</option>
+              <option value="'Times New Roman', Times, serif">Times</option>
+              <option value="'Courier New', Consolas, monospace">Monospace</option>
+            </select>
+            <select class="select select--sm ig-inline-select ig-inline-select--sm" id="ig-inline-size" title="Inline font size" aria-label="Inline font size">
+              <option value="">Size</option>
+              <option value="9px">9px</option>
+              <option value="10px">10px</option>
+              <option value="11px">11px</option>
+              <option value="12px">12px</option>
+              <option value="14px">14px</option>
+              <option value="16px">16px</option>
+              <option value="18px">18px</option>
+              <option value="22px">22px</option>
+              <option value="26px">26px</option>
+            </select>
             <button class="ig-fmt-btn" type="button" data-cmd="bold" title="Bold selection (Ctrl+B)"><strong>B</strong></button>
             <button class="ig-fmt-btn" type="button" data-cmd="italic" title="Italic selection (Ctrl+I)"><em>I</em></button>
             <button class="ig-fmt-btn" type="button" data-cmd="underline" title="Underline selection (Ctrl+U)"><u>U</u></button>
@@ -615,6 +663,10 @@
             <button class="ig-fmt-btn" type="button" data-cmd="insertUnorderedList" title="Bullet List">• List</button>
             <button class="ig-fmt-btn" type="button" data-cmd="insertOrderedList" title="Numbered List">1. List</button>
             <button class="ig-fmt-btn" type="button" data-cmd="removeFormat" title="Clear formatting">Tx</button>
+            <span class="ig-bar-sep"></span>
+            <button class="ig-fmt-btn ig-fmt-insert" type="button" id="ig-bar-add-img" title="Add draggable / wrapped image">+ Img</button>
+            <button class="ig-fmt-btn ig-fmt-insert" type="button" id="ig-bar-add-text" title="Add custom text block">+ Text</button>
+            <button class="ig-fmt-btn ig-fmt-insert" type="button" id="ig-bar-add-table" title="Add custom table block">+ Table</button>
           </div>
         </div>
 

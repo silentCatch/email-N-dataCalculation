@@ -5,7 +5,7 @@ import { downloadMultiPageA4Pdf, printA4Pages } from './pdf-export.js?v=1';
 const pageBase = document.body?.dataset.base ?? (location.pathname.includes('/tools/') ? '../' : '');
 initPage({ active: 'invoice-generator', base: pageBase });
 
-const STORAGE_KEY = 'devkit:invoice_studio_v1';
+const STORAGE_KEY = 'devkit:invoice_studio_v2';
 const A4_WIDTH_PX = 794;
 const A4_HEIGHT_PX = 1123;
 const MM_TO_PX = 3.7795275591;
@@ -41,21 +41,42 @@ function sanitizeRichHtml(html) {
         walk(node);
         return;
       }
-      // Strip unsafe attributes, preserve safe color/alignment styles
       const styleColor = child.style?.color || '';
+      const styleBg = child.style?.backgroundColor || '';
       const styleAlign = child.style?.textAlign || '';
+      const styleFont = child.style?.fontFamily || '';
+      const styleSize = child.style?.fontSize || '';
+      const styleWeight = child.style?.fontWeight || '';
+      const styleDeco = child.style?.textDecoration || '';
       const fontColor = tag === 'FONT' ? child.getAttribute('color') : '';
+      const fontFace = tag === 'FONT' ? child.getAttribute('face') : '';
       for (const attr of Array.from(child.attributes)) {
         child.removeAttribute(attr.name);
       }
       if (styleColor || fontColor) child.style.color = styleColor || fontColor;
+      if (styleBg) child.style.backgroundColor = styleBg;
       if (styleAlign) child.style.textAlign = styleAlign;
+      if (styleFont || fontFace) child.style.fontFamily = styleFont || fontFace;
+      if (styleSize) child.style.fontSize = styleSize;
+      if (styleWeight) child.style.fontWeight = styleWeight;
+      if (styleDeco) child.style.textDecoration = styleDeco;
       walk(child);
     }
   };
 
   walk(tpl.content);
   return tpl.innerHTML;
+}
+
+function makeRichNode(tag, className, editPath, rawValue) {
+  const node = el(tag, {
+    class: className,
+    contenteditable: 'true',
+    dataset: { editPath, editType: 'html' },
+  });
+  const s = String(rawValue ?? '');
+  node.innerHTML = /<[a-z][\s\S]*>/i.test(s) ? sanitizeRichHtml(s) : plainToHtml(s);
+  return node;
 }
 
 function htmlToPlainLines(html) {
@@ -194,10 +215,10 @@ function buildTemplateState(tplKey) {
       docTitle: 'PAYMENT RECEIPT',
       header: {
         layout: 'center',
-        orgName: 'KAMTRON SYSTEMS PVT. LTD.',
+        orgName: 'NORTHSTAR CLOUD SYSTEMS PVT. LTD.',
         orgSubtitle: 'IT Infrastructure & Licensing Partner',
         orgAddress: '402, Eros Apartment, 56 Nehru Place\nNew Delhi – 110019',
-        orgMeta: 'CIN: U72900DL2012PTC234567 · accounts@kamtronsystems.in',
+        orgMeta: 'CIN: U72900DL2012PTC234567 · accounts@northstarcloud.in',
         showLogo: false,
         logoDataUrl: '',
         logoWidth: 88,
@@ -243,7 +264,7 @@ function buildTemplateState(tplKey) {
           { id: c4, label: 'Amount Paid (INR)', align: 'right', type: 'currency', widthPct: 22 },
         ],
         rows: [
-          { id: uid('row'), cells: { [c1]: '1', [c2]: 'Microsoft Office 365 A3 for Students (Ref: KSPL/IT/26-27/QS04-12-207)', [c3]: '458', [c4]: '458.00' } },
+          { id: uid('row'), cells: { [c1]: '1', [c2]: 'Microsoft Office 365 A3 for Students (Ref: NSPL/IT/26-27/QS04-12-207)', [c3]: '458', [c4]: '458.00' } },
         ],
         summaryRows: [
           { id: uid('sum'), label: 'Subtotal', value: '458.00', mode: 'subtotal', rate: 0, manualValue: false, bold: false, highlight: false },
@@ -265,12 +286,12 @@ function buildTemplateState(tplKey) {
       signature: {
         show: true,
         align: 'right',
-        forLabel: 'For Kamtron Systems Pvt. Ltd.',
+        forLabel: 'For Northstar Cloud Systems Pvt. Ltd.',
         signatoryTitle: 'Accounts / Authorized Signatory',
         dateText: '04-12-2026',
         imageDataUrl: '',
         imageHeight: 48,
-        typedSignature: 'Kamtron Accounts',
+        typedSignature: 'Northstar Accounts',
         secondSignatory: { show: false, label: 'Payer', title: 'Verified By' },
       },
       appearance: {
@@ -296,7 +317,7 @@ function buildTemplateState(tplKey) {
     };
   }
 
-  // Default 'po': Exact structured Kamtron Office 365 A3 Student Licenses PO!
+  // Default 'po': Structured sample Office 365 A3 Student Licenses PO
   const c1 = uid('col');
   const c2 = uid('col');
   const c3 = uid('col');
@@ -323,19 +344,19 @@ function buildTemplateState(tplKey) {
     },
     metaFields: [
       { id: uid('m'), label: 'Proposal Date', value: '04-12-2026' },
-      { id: uid('m'), label: 'Ref. No.', value: 'KSPL/IT/26-27/QS04-12-207' },
+      { id: uid('m'), label: 'Ref. No.', value: 'NSPL/IT/26-27/QS04-12-207' },
       { id: uid('m'), label: 'Payment Terms', value: '100% with PO' },
     ],
     recipient: {
       heading: 'To,',
-      name: 'KAMTRON SYSTEMS PVT. LTD.',
+      name: 'NORTHSTAR CLOUD SYSTEMS PVT. LTD.',
       address: '402, Eros Apartment, 56 Nehru Place,\nNew Delhi – 110019',
       extra: '',
     },
     context: {
       subject: 'Subject: Purchase Order for Microsoft Office 365 A3 Student Licenses',
       salutation: 'Dear Sir/Madam,',
-      introHtml: 'With reference to your proposal dated <b>04-12-2026</b> (Ref. No. <b>KSPL/IT/26-27/QS04-12-207</b>), we hereby accept your proposal and place the following order for Microsoft Office 365 A3 student licenses:',
+      introHtml: 'With reference to your proposal dated <b>04-12-2026</b> (Ref. No. <b>NSPL/IT/26-27/QS04-12-207</b>), we hereby accept your proposal and place the following order for Microsoft Office 365 A3 student licenses:',
       termsTitle: 'Order Terms & Conditions',
       termsHtml: '1. The 458 Office 365 A3 student licenses are being provided on a complimentary basis for the remaining subscription period up to March 2027, as stated in the vendor’s proposal.<br>2. The nominal unit price of ₹1 per license and the total PO value of ₹540.44 (including GST) are recorded as per the vendor’s proposal.<br>3. Payment: 100% along with the Purchase Order, as per the vendor’s stated terms.<br>4. Delivery/activation: Within 1–2 weeks from receipt of the confirmed order along with payment, as per the vendor’s proposal.<br>5. The order is subject to the terms and conditions mentioned in the vendor’s proposal dated 04-12-2026.',
       closingHtml: 'Kindly process the order and arrange for the activation/provisioning of the above-mentioned licenses.<br><br>Regards,',
@@ -426,18 +447,28 @@ let mobileAutoFit = true;
 const undoStack = [];
 const redoStack = [];
 let inlineEditActive = false;
+let savedRange = null;
+let savedEditableEl = null;
+let selectedImageId = null;
+
+function ensureStateShape(s) {
+  if (!Array.isArray(s.extraPages)) s.extraPages = [];
+  if (!Array.isArray(s.customBlocks)) s.customBlocks = [];
+  return s;
+}
 
 function loadInitialState() {
   try {
+    localStorage.removeItem('devkit:invoice_studio_v1');
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.table && parsed.header && parsed.context) {
-        return parsed;
+        return ensureStateShape(parsed);
       }
     }
   } catch {}
-  return buildTemplateState('po');
+  return ensureStateShape(buildTemplateState('po'));
 }
 
 function saveStateToStorage() {
@@ -602,36 +633,10 @@ function buildHeaderBlock() {
   }
 
   const info = el('div', { class: 'doc-header__info' }, [
-    el('div', {
-      class: 'doc-org-name',
-      contenteditable: 'true',
-      dataset: { editPath: 'header.orgName', editType: 'text' },
-      text: h.orgName,
-    }),
-    h.orgSubtitle
-      ? el('div', {
-          class: 'doc-org-sub',
-          contenteditable: 'true',
-          dataset: { editPath: 'header.orgSubtitle', editType: 'text' },
-          text: h.orgSubtitle,
-        })
-      : null,
-    h.orgAddress
-      ? el('div', {
-          class: 'doc-org-addr',
-          contenteditable: 'true',
-          dataset: { editPath: 'header.orgAddress', editType: 'text' },
-          text: h.orgAddress,
-        })
-      : null,
-    h.orgMeta
-      ? el('div', {
-          class: 'doc-org-meta',
-          contenteditable: 'true',
-          dataset: { editPath: 'header.orgMeta', editType: 'text' },
-          text: h.orgMeta,
-        })
-      : null,
+    makeRichNode('div', 'doc-org-name', 'header.orgName', h.orgName),
+    h.orgSubtitle ? makeRichNode('div', 'doc-org-sub', 'header.orgSubtitle', h.orgSubtitle) : null,
+    h.orgAddress ? makeRichNode('div', 'doc-org-addr', 'header.orgAddress', h.orgAddress) : null,
+    h.orgMeta ? makeRichNode('div', 'doc-org-meta', 'header.orgMeta', h.orgMeta) : null,
   ]);
   hdr.append(info);
   return hdr;
@@ -639,44 +644,17 @@ function buildHeaderBlock() {
 
 function buildTitleBlock() {
   return el('div', { class: 'doc-title-bar' }, [
-    el('div', {
-      class: 'doc-title',
-      contenteditable: 'true',
-      dataset: { editPath: 'docTitle', editType: 'text' },
-      text: state.docTitle,
-    }),
+    makeRichNode('div', 'doc-title', 'docTitle', state.docTitle),
   ]);
 }
 
 function buildTopGridBlock() {
   const r = state.recipient;
   const recNode = el('div', { class: 'doc-recipient' }, [
-    el('div', {
-      class: 'doc-recipient__head',
-      contenteditable: 'true',
-      dataset: { editPath: 'recipient.heading', editType: 'text' },
-      text: r.heading,
-    }),
-    el('div', {
-      class: 'doc-recipient__name',
-      contenteditable: 'true',
-      dataset: { editPath: 'recipient.name', editType: 'text' },
-      text: r.name,
-    }),
-    el('div', {
-      class: 'doc-recipient__addr',
-      contenteditable: 'true',
-      dataset: { editPath: 'recipient.address', editType: 'text' },
-      text: r.address,
-    }),
-    r.extra
-      ? el('div', {
-          class: 'doc-recipient__extra',
-          contenteditable: 'true',
-          dataset: { editPath: 'recipient.extra', editType: 'text' },
-          text: r.extra,
-        })
-      : null,
+    makeRichNode('div', 'doc-recipient__head', 'recipient.heading', r.heading),
+    makeRichNode('div', 'doc-recipient__name', 'recipient.name', r.name),
+    makeRichNode('div', 'doc-recipient__addr', 'recipient.address', r.address),
+    r.extra ? makeRichNode('div', 'doc-recipient__extra', 'recipient.extra', r.extra) : null,
   ]);
 
   const metaFields = state.metaFields || [];
@@ -684,17 +662,8 @@ function buildTopGridBlock() {
 
   const metaBox = el('div', { class: 'doc-meta-box' }, metaFields.map((m) =>
     el('div', { class: 'doc-meta-row' }, [
-      el('span', {
-        class: 'doc-meta-row__lbl',
-        contenteditable: 'true',
-        dataset: { editPath: `meta:${m.id}:label`, editType: 'text' },
-        text: m.label,
-      }),
-      el('span', {
-        contenteditable: 'true',
-        dataset: { editPath: `meta:${m.id}:value`, editType: 'text' },
-        text: m.value,
-      }),
+      makeRichNode('span', 'doc-meta-row__lbl', `meta:${m.id}:label`, m.label),
+      makeRichNode('span', '', `meta:${m.id}:value`, m.value),
     ])
   ));
 
@@ -704,31 +673,9 @@ function buildTopGridBlock() {
 function buildContextIntroBlocks() {
   const c = state.context;
   const nodes = [];
-  if (c.subject) {
-    nodes.push(el('div', {
-      class: 'doc-subject',
-      contenteditable: 'true',
-      dataset: { editPath: 'context.subject', editType: 'text' },
-      text: c.subject,
-    }));
-  }
-  if (c.salutation) {
-    nodes.push(el('div', {
-      class: 'doc-salutation',
-      contenteditable: 'true',
-      dataset: { editPath: 'context.salutation', editType: 'text' },
-      text: c.salutation,
-    }));
-  }
-  if (c.introHtml) {
-    const intro = el('div', {
-      class: 'doc-intro',
-      contenteditable: 'true',
-      dataset: { editPath: 'context.introHtml', editType: 'html' },
-    });
-    intro.innerHTML = sanitizeRichHtml(c.introHtml);
-    nodes.push(intro);
-  }
+  if (c.subject) nodes.push(makeRichNode('div', 'doc-subject', 'context.subject', c.subject));
+  if (c.salutation) nodes.push(makeRichNode('div', 'doc-salutation', 'context.salutation', c.salutation));
+  if (c.introHtml) nodes.push(makeRichNode('div', 'doc-intro', 'context.introHtml', c.introHtml));
   return nodes;
 }
 
@@ -762,14 +709,11 @@ function buildTableElement(rowSlice, includeSummary) {
   tbl.append(colgroup);
 
   const thead = el('thead', {}, [
-    el('tr', {}, cols.map((c, idx) =>
-      el('th', {
-        contenteditable: 'true',
-        dataset: { editPath: `col:${c.id}:label`, editType: 'text' },
-        style: `${cellBorderStyle(st, false, idx === cols.length - 1, true)} background:${st.headerBg}; color:${st.headerText}; text-align:${c.align}; padding:${pad};`,
-        text: c.label,
-      })
-    )),
+    el('tr', {}, cols.map((c, idx) => {
+      const th = makeRichNode('th', '', `col:${c.id}:label`, c.label);
+      th.setAttribute('style', `${cellBorderStyle(st, false, idx === cols.length - 1, true)} background:${st.headerBg}; color:${st.headerText}; text-align:${c.align}; padding:${pad};`);
+      return th;
+    })),
   ]);
   tbl.append(thead);
 
@@ -798,23 +742,14 @@ function buildTableElement(rowSlice, includeSummary) {
       const tr = el('tr', {
         class: `doc-table__summary-row${s.bold ? ' is-bold' : ''}${s.highlight ? ' is-highlight' : ''}`,
       });
-      const lblTd = el('td', {
-        class: 'doc-table__summary-lbl',
-        colspan: labelColSpan,
-        contenteditable: 'true',
-        dataset: { editPath: `summary:${s.id}:label`, editType: 'text' },
-        style: `${cellBorderStyle(st, isLast, cols.length === 1, false)} text-align:right; padding:${pad};`,
-        text: s.label,
-      });
+      const lblTd = makeRichNode('td', 'doc-table__summary-lbl', `summary:${s.id}:label`, s.label);
+      lblTd.setAttribute('colspan', String(labelColSpan));
+      lblTd.setAttribute('style', `${cellBorderStyle(st, isLast, cols.length === 1, false)} text-align:right; padding:${pad};`);
       tr.append(lblTd);
 
       if (cols.length > 1) {
-        const valTd = el('td', {
-          contenteditable: 'true',
-          dataset: { editPath: `summary:${s.id}:value`, editType: 'text' },
-          style: `${cellBorderStyle(st, isLast, true, false)} text-align:right; padding:${pad};`,
-          text: s.value,
-        });
+        const valTd = makeRichNode('td', '', `summary:${s.id}:value`, s.value);
+        valTd.setAttribute('style', `${cellBorderStyle(st, isLast, true, false)} text-align:right; padding:${pad};`);
         tr.append(valTd);
       }
       tbody.append(tr);
@@ -829,35 +764,34 @@ function buildTermsBlock() {
   const c = state.context;
   if (!c.termsTitle && !c.termsHtml) return null;
   const wrap = el('div', { class: 'doc-terms' });
-  if (c.termsTitle) {
-    wrap.append(el('div', {
-      class: 'doc-terms__title',
-      contenteditable: 'true',
-      dataset: { editPath: 'context.termsTitle', editType: 'text' },
-      text: c.termsTitle,
-    }));
-  }
-  if (c.termsHtml) {
-    const body = el('div', {
-      class: 'doc-terms__body',
-      contenteditable: 'true',
-      dataset: { editPath: 'context.termsHtml', editType: 'html' },
-    });
-    body.innerHTML = sanitizeRichHtml(c.termsHtml);
-    wrap.append(body);
-  }
+  if (c.termsTitle) wrap.append(makeRichNode('div', 'doc-terms__title', 'context.termsTitle', c.termsTitle));
+  if (c.termsHtml) wrap.append(makeRichNode('div', 'doc-terms__body', 'context.termsHtml', c.termsHtml));
   return wrap;
 }
 
 function buildClosingBlock() {
   if (!state.context.closingHtml) return null;
-  const node = el('div', {
-    class: 'doc-closing',
-    contenteditable: 'true',
-    dataset: { editPath: 'context.closingHtml', editType: 'html' },
-  });
-  node.innerHTML = sanitizeRichHtml(state.context.closingHtml);
-  return node;
+  return makeRichNode('div', 'doc-closing', 'context.closingHtml', state.context.closingHtml);
+}
+
+function openStudioTab(tabName) {
+  for (const b of document.querySelectorAll('.ig-tab')) {
+    const active = b.dataset.tab === tabName;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-selected', String(active));
+  }
+  for (const p of document.querySelectorAll('.ig-tab-panel')) {
+    const active = p.dataset.panel === tabName;
+    p.hidden = !active;
+    p.classList.toggle('is-active', active);
+  }
+  if (window.innerWidth <= 768) {
+    const pageEl = $('.page--invoice');
+    if (pageEl) pageEl.dataset.mobilePane = 'edit';
+    for (const btn of document.querySelectorAll('[data-ig-pane]')) {
+      btn.classList.toggle('is-active', btn.dataset.igPane === 'edit');
+    }
+  }
 }
 
 function buildSignatureBlock() {
@@ -872,50 +806,37 @@ function buildSignatureBlock() {
         class: 'doc-sig-img',
         src: sig.imageDataUrl,
         alt: 'Authorized Signature',
-        style: { height: `${sig.imageHeight || 48}px` },
+        style: { height: `${sig.imageHeight || 48}px`, cursor: 'pointer' },
+        title: 'Click to edit, upload, or draw signature',
+        onclick: () => { openStudioTab('signature'); toast('Opened Signature editor'); },
       });
     }
-    if (sig.typedSignature) {
-      return el('div', { class: 'doc-sig-typed', text: sig.typedSignature });
-    }
-    return el('div', { style: { height: '28px' } });
+    return makeRichNode('div', 'doc-sig-typed', 'signature.typedSignature', sig.typedSignature || 'Sign here');
   };
 
   const primary = el('div', { class: 'doc-sig-block' }, [
-    sig.forLabel
-      ? el('div', {
-          class: 'doc-sig-for',
-          contenteditable: 'true',
-          dataset: { editPath: 'signature.forLabel', editType: 'text' },
-          text: sig.forLabel,
-        })
-      : null,
-    makeVisual(),
-    el('div', {
-      class: 'doc-sig-title',
-      contenteditable: 'true',
-      dataset: { editPath: 'signature.signatoryTitle', editType: 'text' },
-      text: sig.signatoryTitle,
+    el('button', {
+      type: 'button',
+      class: 'doc-sig-edit-chip',
+      text: 'Edit / Draw Sig',
+      onclick: (e) => {
+        e.stopPropagation();
+        openStudioTab('signature');
+        toast('Opened Signature editor');
+      },
     }),
-    sig.dateText ? el('div', { class: 'doc-sig-date', text: sig.dateText }) : null,
+    sig.forLabel ? makeRichNode('div', 'doc-sig-for', 'signature.forLabel', sig.forLabel) : null,
+    makeVisual(),
+    makeRichNode('div', 'doc-sig-title', 'signature.signatoryTitle', sig.signatoryTitle),
+    sig.dateText ? makeRichNode('div', 'doc-sig-date', 'signature.dateText', sig.dateText) : null,
   ]);
 
   const nodes = [];
   if (hasSecond) {
     nodes.push(el('div', { class: 'doc-sig-block' }, [
-      el('div', {
-        class: 'doc-sig-for',
-        contenteditable: 'true',
-        dataset: { editPath: 'signature.secondSignatory.label', editType: 'text' },
-        text: sig.secondSignatory.label,
-      }),
+      makeRichNode('div', 'doc-sig-for', 'signature.secondSignatory.label', sig.secondSignatory.label),
       el('div', { style: { height: '34px' } }),
-      el('div', {
-        class: 'doc-sig-title',
-        contenteditable: 'true',
-        dataset: { editPath: 'signature.secondSignatory.title', editType: 'text' },
-        text: sig.secondSignatory.title,
-      }),
+      makeRichNode('div', 'doc-sig-title', 'signature.secondSignatory.title', sig.secondSignatory.title),
     ]));
   }
   nodes.push(primary);
@@ -927,17 +848,124 @@ function buildFooterNode(pageIndex, totalPages) {
   const c = state.context;
   if (!c.showFooter && !c.showPageNumbers) return null;
   return el('footer', { class: 'doc-footer' }, [
-    c.showFooter
-      ? el('span', {
-          contenteditable: 'true',
-          dataset: { editPath: 'context.footerText', editType: 'text' },
-          text: c.footerText || '',
-        })
-      : el('span'),
-    c.showPageNumbers
-      ? el('span', { text: `Page ${pageIndex + 1} of ${totalPages}` })
-      : null,
+    c.showFooter ? makeRichNode('span', '', 'context.footerText', c.footerText || '') : el('span'),
+    c.showPageNumbers ? el('span', { text: `Page ${pageIndex + 1} of ${totalPages}` }) : null,
   ]);
+}
+
+// === Custom Images (Behind / Above / Side-of-Text) & Custom Text / Table Blocks ===
+function buildCustomImageElement(item, { interactive = true } = {}) {
+  const mode = item.wrapMode || 'above';
+  const isFloat = mode === 'above' || mode === 'behind';
+  const cls = [
+    'doc-img-box',
+    isFloat ? 'doc-img-box--float' : `doc-img-box--${mode}`,
+    mode === 'behind' ? 'doc-img-box--behind' : mode === 'above' ? 'doc-img-box--above' : '',
+    interactive && selectedImageId === item.id ? 'is-selected' : '',
+  ].filter(Boolean).join(' ');
+
+  const box = el('div', {
+    class: cls,
+    dataset: { imgId: item.id, wrapMode: mode },
+    style: {
+      width: `${item.width || 160}px`,
+      opacity: String((item.opacity ?? 100) / 100),
+      'border-radius': `${item.borderRadius || 0}px`,
+      ...(isFloat ? { left: `${item.x ?? 420}px`, top: `${item.y ?? 160}px` } : {}),
+    },
+  }, [
+    el('img', { src: item.dataUrl, alt: item.name || 'Inserted Image' }),
+  ]);
+
+  if (interactive) {
+    for (const dir of ['nw', 'ne', 'sw', 'se']) {
+      box.append(el('span', { class: `ig-resize-handle ig-resize-handle--${dir}`, dataset: { resizeDir: dir, imgId: item.id } }));
+    }
+    const hud = el('div', { class: 'ig-img-hud' }, [
+      ...[
+        { id: 'behind', label: 'Behind Text' },
+        { id: 'above', label: 'Above Text' },
+        { id: 'side-left', label: 'Left of Text' },
+        { id: 'side-right', label: 'Right of Text' },
+      ].map((opt) =>
+        el('button', {
+          type: 'button',
+          class: `ig-hud-btn${mode === opt.id ? ' is-active' : ''}`,
+          text: opt.label,
+          onclick: (e) => {
+            e.stopPropagation();
+            pushUndoSnapshot();
+            item.wrapMode = opt.id;
+            if ((opt.id === 'above' || opt.id === 'behind') && (item.x == null || item.y == null)) {
+              item.x = 420;
+              item.y = 180;
+            }
+            saveStateToStorage();
+            renderCustomBlocksList();
+            renderPreview(true);
+          },
+        }),
+      ),
+      el('button', {
+        type: 'button',
+        class: 'ig-hud-btn ig-hud-btn--danger',
+        text: 'Delete',
+        onclick: (e) => {
+          e.stopPropagation();
+          pushUndoSnapshot();
+          state.customBlocks = (state.customBlocks || []).filter((b) => b.id !== item.id);
+          if (selectedImageId === item.id) selectedImageId = null;
+          saveStateToStorage();
+          renderCustomBlocksList();
+          renderPreview(true);
+        },
+      }),
+    ]);
+    box.append(hud);
+  }
+  return box;
+}
+
+function buildCustomTextBlock(blk) {
+  const wrap = el('div', { class: 'doc-custom-block' });
+  if (blk.title) wrap.append(makeRichNode('div', 'doc-custom-block__title', `customText:${blk.id}:title`, blk.title));
+  wrap.append(makeRichNode('div', 'doc-custom-block__body', `customText:${blk.id}:bodyHtml`, blk.bodyHtml || 'Click to edit text...'));
+  return wrap;
+}
+
+function buildCustomTableBlock(blk) {
+  const st = state.table.style;
+  const pad = `${st.cellPadding || 7}px`;
+  const cols = blk.columns || [];
+  const rows = blk.rows || [];
+  const wrap = el('div', { class: 'doc-custom-block' });
+  if (blk.title) wrap.append(makeRichNode('div', 'doc-custom-block__title', `customTbl:${blk.id}:title`, blk.title));
+
+  const tbl = el('table', {
+    class: 'doc-table',
+    style: { border: st.borderStyle === 'outer' ? `${st.borderWidth || 1}px solid ${st.borderColor || '#cbd5e1'}` : 'none' },
+  });
+  tbl.append(el('colgroup', {}, cols.map((c) => el('col', { style: { width: `${c.widthPct || Math.floor(100 / Math.max(1, cols.length))}%` } }))));
+  tbl.append(el('thead', {}, [
+    el('tr', {}, cols.map((c, idx) => {
+      const th = makeRichNode('th', '', `customTblCol:${blk.id}:${c.id}`, c.label);
+      th.setAttribute('style', `${cellBorderStyle(st, false, idx === cols.length - 1, true)} background:${st.headerBg}; color:${st.headerText}; text-align:${c.align || 'left'}; padding:${pad};`);
+      return th;
+    })),
+  ]));
+  const tbody = el('tbody');
+  rows.forEach((r, rIdx) => {
+    const bg = (st.striped && rIdx % 2 === 1) ? st.stripeBg : 'transparent';
+    const isLast = rIdx === rows.length - 1;
+    tbody.append(el('tr', { style: { background: bg } }, cols.map((c, cIdx) => {
+      const td = makeRichNode('td', '', `customTblCell:${blk.id}:${r.id}:${c.id}`, r.cells?.[c.id] ?? '');
+      td.setAttribute('style', `${cellBorderStyle(st, isLast, cIdx === cols.length - 1, false)} text-align:${c.align || 'left'}; padding:${pad};`);
+      return td;
+    })));
+  });
+  tbl.append(tbody);
+  wrap.append(tbl);
+  return wrap;
 }
 
 // === Smart A4 Pagination Engine ===
@@ -1059,6 +1087,38 @@ function paginateDocument() {
     addBlock(termsNode, Boolean(state.context.breakBeforeTerms));
   }
 
+  // 3.5. Custom Text, Wrapped Images & Custom Table Blocks
+  const flowWrapItems = (state.customBlocks || []).filter((b) => b.kind === 'image' && (b.wrapMode === 'side-left' || b.wrapMode === 'side-right'));
+  const inlineBlocks = (state.customBlocks || []).filter((b) => b.kind === 'text' || b.kind === 'table' || (b.kind === 'image' && b.wrapMode === 'inline'));
+
+  if (flowWrapItems.length && inlineBlocks.some((b) => b.kind === 'text')) {
+    const flowWrap = el('div', { class: 'a4-flow-wrap' });
+    for (const imgItem of flowWrapItems) flowWrap.append(buildCustomImageElement(imgItem));
+    for (const blk of inlineBlocks) {
+      if (blk.kind === 'text') flowWrap.append(buildCustomTextBlock(blk));
+    }
+    addBlock(flowWrap);
+    for (const blk of inlineBlocks) {
+      if (blk.kind === 'table') addBlock(buildCustomTableBlock(blk));
+      else if (blk.kind === 'image') addBlock(buildCustomImageElement(blk));
+    }
+  } else {
+    if (flowWrapItems.length && termsNode && curBlocks.includes(termsNode)) {
+      const idxInCur = curBlocks.indexOf(termsNode);
+      const flowWrap = el('div', { class: 'a4-flow-wrap' });
+      for (const imgItem of flowWrapItems) flowWrap.append(buildCustomImageElement(imgItem));
+      flowWrap.append(termsNode);
+      curBlocks.splice(idxInCur, 1, flowWrap);
+    } else {
+      for (const imgItem of flowWrapItems) addBlock(buildCustomImageElement(imgItem));
+    }
+    for (const blk of inlineBlocks) {
+      if (blk.kind === 'text') addBlock(buildCustomTextBlock(blk));
+      else if (blk.kind === 'table') addBlock(buildCustomTableBlock(blk));
+      else if (blk.kind === 'image') addBlock(buildCustomImageElement(blk));
+    }
+  }
+
   // 4. Closing + Signature
   const closingNode = buildClosingBlock();
   const sigNode = buildSignatureBlock();
@@ -1111,8 +1171,9 @@ function computeEffectiveScale() {
   return zoomScale;
 }
 
-function renderPreview() {
-  if (inlineEditActive) return;
+function renderPreview(force = false) {
+  if (!force && inlineEditActive && document.activeElement?.closest('.a4-page')) return;
+  if (force) inlineEditActive = false;
 
   const pages = paginateDocument();
   const totalPages = pages.length;
@@ -1134,6 +1195,14 @@ function renderPreview() {
     const { page, frame, body } = createA4Shell();
     page.style.setProperty('--a4-scale', String(scale));
     body.append(...pData.blocks);
+
+    // Floating / Behind-Text Images assigned to this page
+    const floatImages = (state.customBlocks || []).filter((b) =>
+      b.kind === 'image' && (b.wrapMode === 'above' || b.wrapMode === 'behind') && ((b.pageIndex || 0) === idx || (idx === 0 && (b.pageIndex || 0) >= totalPages))
+    );
+    for (const imgItem of floatImages) {
+      frame.append(buildCustomImageElement(imgItem));
+    }
 
     const footer = buildFooterNode(idx, totalPages);
     if (footer) frame.append(footer);
@@ -1190,6 +1259,8 @@ function applyInlineEditToState(path, val) {
   else if (path === 'context.footerText') state.context.footerText = val;
   else if (path === 'signature.forLabel') state.signature.forLabel = val;
   else if (path === 'signature.signatoryTitle') state.signature.signatoryTitle = val;
+  else if (path === 'signature.typedSignature') state.signature.typedSignature = val;
+  else if (path === 'signature.dateText') state.signature.dateText = val;
   else if (path === 'signature.secondSignatory.label') state.signature.secondSignatory.label = val;
   else if (path === 'signature.secondSignatory.title') state.signature.secondSignatory.title = val;
   else if (path.startsWith('meta:')) {
@@ -1218,8 +1289,79 @@ function applyInlineEditToState(path, val) {
       if (field === 'title') ep.title = val;
       else ep.bodyHtml = val;
     }
+  } else if (path.startsWith('customText:')) {
+    const [, blkId, field] = path.split(':');
+    const blk = (state.customBlocks || []).find((b) => b.id === blkId);
+    if (blk) blk[field] = val;
+  } else if (path.startsWith('customTbl:')) {
+    const [, blkId, field] = path.split(':');
+    const blk = (state.customBlocks || []).find((b) => b.id === blkId);
+    if (blk) blk[field] = val;
+  } else if (path.startsWith('customTblCol:')) {
+    const [, blkId, colId] = path.split(':');
+    const blk = (state.customBlocks || []).find((b) => b.id === blkId);
+    const col = blk?.columns?.find((c) => c.id === colId);
+    if (col) col.label = val;
+  } else if (path.startsWith('customTblCell:')) {
+    const [, blkId, rowId, colId] = path.split(':');
+    const blk = (state.customBlocks || []).find((b) => b.id === blkId);
+    const row = blk?.rows?.find((r) => r.id === rowId);
+    if (row) row.cells[colId] = val;
   }
 }
+
+function saveCurrentSelection() {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return;
+  const range = sel.getRangeAt(0);
+  const node = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+  const editable = node?.closest?.('.a4-page [contenteditable="true"]');
+  if (editable) {
+    savedRange = range.cloneRange();
+    savedEditableEl = editable;
+  }
+}
+
+function restoreSavedSelection() {
+  if (!savedEditableEl || !savedEditableEl.isConnected) return null;
+  savedEditableEl.focus({ preventScroll: true });
+  if (savedRange) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(savedRange);
+  }
+  return savedEditableEl;
+}
+
+function wrapSelectionWithSpanStyle(prop, val) {
+  const editable = restoreSavedSelection();
+  if (!editable) return false;
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return false;
+  const range = sel.getRangeAt(0);
+  if (range.collapsed) {
+    editable.style[prop] = val;
+    editable.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  const span = document.createElement('span');
+  span.style[prop] = val;
+  try {
+    span.appendChild(range.extractContents());
+    range.insertNode(span);
+    const newRange = document.createRange();
+    newRange.selectNodeContents(span);
+    sel.removeAllRanges();
+    sel.addRange(newRange);
+    savedRange = newRange.cloneRange();
+  } catch {
+    editable.style[prop] = val;
+  }
+  editable.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
+let toolbarInteracting = false;
 
 function bindPreviewInlineEvents() {
   const container = $('#ig-pages-container');
@@ -1228,9 +1370,14 @@ function bindPreviewInlineEvents() {
     const editable = e.target.closest('[contenteditable="true"]');
     if (editable) {
       inlineEditActive = true;
+      savedEditableEl = editable;
+      saveCurrentSelection();
       pushUndoSnapshot();
     }
   });
+
+  container.addEventListener('mouseup', saveCurrentSelection);
+  container.addEventListener('keyup', saveCurrentSelection);
 
   container.addEventListener('input', (e) => {
     const editable = e.target.closest('[contenteditable="true"]');
@@ -1249,13 +1396,13 @@ function bindPreviewInlineEvents() {
     const editable = e.target.closest('[contenteditable="true"]');
     if (!editable) return;
     setTimeout(() => {
+      if (toolbarInteracting) return;
       const active = document.activeElement;
-      if (!active || !active.closest('.a4-page')) {
-        inlineEditActive = false;
-        syncDynamicListsFromState();
-        renderPreview();
-      }
-    }, 60);
+      if (active && (active.closest('.a4-page') || active.closest('#ig-inline-bar'))) return;
+      inlineEditActive = false;
+      syncDynamicListsFromState();
+      renderPreview();
+    }, 120);
   });
 }
 
@@ -1263,31 +1410,83 @@ function bindPreviewInlineEvents() {
 function bindInlineFormattingToolbar() {
   const bar = $('#ig-inline-bar');
   bar.addEventListener('mousedown', (e) => {
+    toolbarInteracting = true;
+    saveCurrentSelection();
     if (e.target.closest('button')) e.preventDefault();
+  });
+  bar.addEventListener('pointerdown', () => {
+    toolbarInteracting = true;
+    saveCurrentSelection();
+  });
+  document.addEventListener('pointerup', () => {
+    setTimeout(() => { toolbarInteracting = false; }, 160);
   });
 
   bar.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-cmd]');
     if (!btn) return;
-    const active = document.activeElement;
-    if (!active || !active.closest('.a4-page')) {
-      toast('Click any text on the A4 preview first to apply inline formatting');
+    const editable = restoreSavedSelection() || (document.activeElement?.closest('.a4-page [contenteditable="true"]') ? document.activeElement : null);
+    if (!editable) {
+      toast('Click or select any text on the A4 preview first');
       return;
     }
     const cmd = btn.dataset.cmd;
+    document.execCommand('styleWithCSS', false, true);
     document.execCommand(cmd, false, null);
-    active.dispatchEvent(new Event('input', { bubbles: true }));
+    saveCurrentSelection();
+    editable.dispatchEvent(new Event('input', { bubbles: true }));
     refreshInlineFormatStates();
   });
 
+  const applyColor = (hex) => {
+    const editable = restoreSavedSelection();
+    if (!editable) {
+      toast('Select any text on the A4 preview first');
+      return;
+    }
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed) {
+      wrapSelectionWithSpanStyle('color', hex);
+    } else {
+      document.execCommand('styleWithCSS', false, true);
+      document.execCommand('foreColor', false, hex);
+      editable.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+
   $('#ig-inline-color').addEventListener('input', (e) => {
-    const active = document.activeElement;
-    if (!active || !active.closest('.a4-page')) return;
-    document.execCommand('foreColor', false, e.target.value);
-    active.dispatchEvent(new Event('input', { bubbles: true }));
+    toolbarInteracting = true;
+    applyColor(e.target.value);
+  });
+  $('#ig-inline-color').addEventListener('change', (e) => {
+    applyColor(e.target.value);
+    toolbarInteracting = false;
   });
 
-  document.addEventListener('selectionchange', refreshInlineFormatStates);
+  $('#ig-inline-font')?.addEventListener('change', (e) => {
+    const font = e.target.value;
+    if (!font) return;
+    if (!wrapSelectionWithSpanStyle('fontFamily', font)) {
+      toast('Select any text on the A4 preview first');
+    }
+    e.target.value = '';
+    toolbarInteracting = false;
+  });
+
+  $('#ig-inline-size')?.addEventListener('change', (e) => {
+    const sz = e.target.value;
+    if (!sz) return;
+    if (!wrapSelectionWithSpanStyle('fontSize', sz)) {
+      toast('Select any text on the A4 preview first');
+    }
+    e.target.value = '';
+    toolbarInteracting = false;
+  });
+
+  document.addEventListener('selectionchange', () => {
+    saveCurrentSelection();
+    refreshInlineFormatStates();
+  });
 }
 
 function refreshInlineFormatStates() {
@@ -1596,12 +1795,209 @@ function renderExtraPagesList() {
   ));
 }
 
+function renderCustomBlocksList() {
+  const host = $('#ig-custom-blocks-list');
+  const badge = $('#ig-blocks-count');
+  const blocks = state.customBlocks || [];
+  if (badge) badge.textContent = `${blocks.length} item${blocks.length === 1 ? '' : 's'}`;
+  if (!host) return;
+  if (!blocks.length) {
+    host.replaceChildren(el('p', { class: 'hint', text: 'No custom blocks or extra images yet. Click + Add Image, + Text Block, or + Table Block above.' }));
+    return;
+  }
+
+  host.replaceChildren(...blocks.map((blk, idx) => {
+    const moveUp = el('button', {
+      class: 'btn btn--xs',
+      type: 'button',
+      text: '↑',
+      disabled: idx === 0,
+      onclick: () => {
+        pushUndoSnapshot();
+        [blocks[idx - 1], blocks[idx]] = [blocks[idx], blocks[idx - 1]];
+        saveStateToStorage();
+        renderCustomBlocksList();
+        renderPreview();
+      },
+    });
+    const moveDown = el('button', {
+      class: 'btn btn--xs',
+      type: 'button',
+      text: '↓',
+      disabled: idx === blocks.length - 1,
+      onclick: () => {
+        pushUndoSnapshot();
+        [blocks[idx + 1], blocks[idx]] = [blocks[idx], blocks[idx + 1]];
+        saveStateToStorage();
+        renderCustomBlocksList();
+        renderPreview();
+      },
+    });
+    const delBtn = el('button', {
+      class: 'btn btn--xs btn--danger',
+      type: 'button',
+      text: '×',
+      onclick: () => {
+        pushUndoSnapshot();
+        state.customBlocks = blocks.filter((b) => b.id !== blk.id);
+        if (selectedImageId === blk.id) selectedImageId = null;
+        saveStateToStorage();
+        renderCustomBlocksList();
+        renderPreview();
+      },
+    });
+
+    if (blk.kind === 'image') {
+      return el('div', { class: 'ig-item-card' }, [
+        el('div', { class: 'ig-row-head' }, [
+          el('span', { text: `Image: ${blk.name || 'Custom Image'}` }),
+          el('div', { class: 'row gap-2' }, [moveUp, moveDown, delBtn]),
+        ]),
+        el('div', { class: 'ig-grid-2' }, [
+          el('div', { class: 'ig-field' }, [
+            el('label', { class: 'label', text: 'Layer / Text Wrap' }),
+            el('select', {
+              class: 'select select--sm',
+              onchange: (e) => {
+                pushUndoSnapshot();
+                blk.wrapMode = e.target.value;
+                saveStateToStorage();
+                renderPreview();
+              },
+            }, [
+              el('option', { value: 'above', text: 'Above Text (Free Drag)', selected: blk.wrapMode === 'above' }),
+              el('option', { value: 'behind', text: 'Behind Text (Free Drag)', selected: blk.wrapMode === 'behind' }),
+              el('option', { value: 'side-left', text: 'Left of Text (Wrap)', selected: blk.wrapMode === 'side-left' }),
+              el('option', { value: 'side-right', text: 'Right of Text (Wrap)', selected: blk.wrapMode === 'side-right' }),
+              el('option', { value: 'inline', text: 'Inline Block', selected: blk.wrapMode === 'inline' }),
+            ]),
+          ]),
+          el('div', { class: 'ig-field' }, [
+            el('label', { class: 'label', text: `Width (${Math.round(blk.width || 160)}px)` }),
+            el('input', {
+              type: 'range',
+              min: 40,
+              max: 680,
+              value: Math.round(blk.width || 160),
+              oninput: (e) => { blk.width = Number(e.target.value); saveStateToStorage(); renderPreview(); },
+            }),
+          ]),
+        ]),
+        el('div', { class: 'ig-grid-2' }, [
+          el('div', { class: 'ig-field' }, [
+            el('label', { class: 'label', text: `Opacity (${blk.opacity ?? 100}%)` }),
+            el('input', {
+              type: 'range',
+              min: 10,
+              max: 100,
+              value: blk.opacity ?? 100,
+              oninput: (e) => { blk.opacity = Number(e.target.value); saveStateToStorage(); renderPreview(); },
+            }),
+          ]),
+          el('div', { class: 'ig-field' }, [
+            el('label', { class: 'label', text: `Page # (1..${Math.max(1, (state.extraPages?.length || 0) + 2)})` }),
+            el('input', {
+              class: 'input input--sm',
+              type: 'number',
+              min: 1,
+              max: 20,
+              value: (blk.pageIndex || 0) + 1,
+              oninput: (e) => { blk.pageIndex = Math.max(0, (Number(e.target.value) || 1) - 1); saveStateToStorage(); renderPreview(); },
+            }),
+          ]),
+        ]),
+      ]);
+    }
+
+    if (blk.kind === 'text') {
+      return el('div', { class: 'ig-item-card' }, [
+        el('div', { class: 'ig-row-head' }, [
+          el('span', { text: 'Custom Text Block' }),
+          el('div', { class: 'row gap-2' }, [moveUp, moveDown, delBtn]),
+        ]),
+        el('input', {
+          class: 'input input--sm',
+          value: htmlToPlainLines(blk.title || ''),
+          placeholder: 'Block Heading',
+          oninput: (e) => { blk.title = plainToHtml(e.target.value); saveStateToStorage(); renderPreview(); },
+        }),
+        el('textarea', {
+          class: 'ig-textarea',
+          rows: 3,
+          value: htmlToPlainLines(blk.bodyHtml || ''),
+          placeholder: 'Enter text block content...',
+          oninput: (e) => { blk.bodyHtml = plainToHtml(e.target.value); saveStateToStorage(); renderPreview(); },
+        }),
+      ]);
+    }
+
+    // Custom Table Block
+    return el('div', { class: 'ig-item-card' }, [
+      el('div', { class: 'ig-row-head' }, [
+        el('span', { text: `Custom Table (${blk.rows?.length || 0} rows)` }),
+        el('div', { class: 'row gap-2' }, [moveUp, moveDown, delBtn]),
+      ]),
+      el('input', {
+        class: 'input input--sm',
+        value: htmlToPlainLines(blk.title || ''),
+        placeholder: 'Table Heading',
+        oninput: (e) => { blk.title = plainToHtml(e.target.value); saveStateToStorage(); renderPreview(); },
+      }),
+      el('div', { class: 'row gap-2' }, [
+        el('button', {
+          class: 'btn btn--xs btn--primary',
+          type: 'button',
+          text: '+ Row',
+          onclick: () => {
+            pushUndoSnapshot();
+            const cells = {};
+            (blk.columns || []).forEach((c) => { cells[c.id] = ''; });
+            blk.rows.push({ id: uid('crow'), cells });
+            saveStateToStorage();
+            renderCustomBlocksList();
+            renderPreview();
+          },
+        }),
+        el('button', {
+          class: 'btn btn--xs',
+          type: 'button',
+          text: '+ Col',
+          onclick: () => {
+            pushUndoSnapshot();
+            const col = { id: uid('ccol'), label: `Col ${blk.columns.length + 1}`, align: 'left' };
+            blk.columns.push(col);
+            for (const r of blk.rows) r.cells[col.id] = '';
+            saveStateToStorage();
+            renderCustomBlocksList();
+            renderPreview();
+          },
+        }),
+        el('button', {
+          class: 'btn btn--xs btn--danger',
+          type: 'button',
+          text: '- Row',
+          disabled: (blk.rows?.length || 0) <= 1,
+          onclick: () => {
+            if (blk.rows.length <= 1) return;
+            pushUndoSnapshot();
+            blk.rows.pop();
+            saveStateToStorage();
+            renderCustomBlocksList();
+            renderPreview();
+          },
+        }),
+      ]),
+    ]);
+  }));
+}
+
 function syncDynamicListsFromState() {
   renderMetaList();
   renderColumnsList();
   renderRowsList();
   renderSummaryList();
   renderExtraPagesList();
+  renderCustomBlocksList();
 }
 
 function syncSimpleInputsFromState() {
@@ -1621,10 +2017,10 @@ function syncSimpleInputsFromState() {
   $('#ig-logo-width-val').textContent = String(state.header.logoWidth || 88);
   $('#ig-logo-radius').value = state.header.logoRadius || 0;
   $('#ig-logo-radius-val').textContent = String(state.header.logoRadius || 0);
-  $('#ig-org-name').value = state.header.orgName || '';
-  $('#ig-org-sub').value = state.header.orgSubtitle || '';
-  $('#ig-org-addr').value = state.header.orgAddress || '';
-  $('#ig-org-meta').value = state.header.orgMeta || '';
+  $('#ig-org-name').value = htmlToPlainLines(state.header.orgName || '');
+  $('#ig-org-sub').value = htmlToPlainLines(state.header.orgSubtitle || '');
+  $('#ig-org-addr').value = htmlToPlainLines(state.header.orgAddress || '');
+  $('#ig-org-meta').value = htmlToPlainLines(state.header.orgMeta || '');
   $('#ig-header-bg').value = (state.header.bgColor && state.header.bgColor !== 'transparent') ? state.header.bgColor : '#ffffff';
   $('#ig-header-text').value = state.header.textColor || '#1f3763';
   $('#ig-header-border-color').value = state.header.borderColor || '#1f3763';
@@ -1638,18 +2034,18 @@ function syncSimpleInputsFromState() {
   }
 
   // Content & Pages
-  $('#ig-doc-title').value = state.docTitle || '';
-  $('#ig-rec-heading').value = state.recipient.heading || '';
-  $('#ig-rec-name').value = state.recipient.name || '';
-  $('#ig-rec-addr').value = state.recipient.address || '';
-  $('#ig-rec-extra').value = state.recipient.extra || '';
-  $('#ig-subject').value = state.context.subject || '';
-  $('#ig-salutation').value = state.context.salutation || '';
+  $('#ig-doc-title').value = htmlToPlainLines(state.docTitle || '');
+  $('#ig-rec-heading').value = htmlToPlainLines(state.recipient.heading || '');
+  $('#ig-rec-name').value = htmlToPlainLines(state.recipient.name || '');
+  $('#ig-rec-addr').value = htmlToPlainLines(state.recipient.address || '');
+  $('#ig-rec-extra').value = htmlToPlainLines(state.recipient.extra || '');
+  $('#ig-subject').value = htmlToPlainLines(state.context.subject || '');
+  $('#ig-salutation').value = htmlToPlainLines(state.context.salutation || '');
   $('#ig-intro').value = htmlToPlainLines(state.context.introHtml || '');
-  $('#ig-terms-title').value = state.context.termsTitle || '';
+  $('#ig-terms-title').value = htmlToPlainLines(state.context.termsTitle || '');
   $('#ig-terms').value = htmlToPlainLines(state.context.termsHtml || '');
   $('#ig-closing').value = htmlToPlainLines(state.context.closingHtml || '');
-  $('#ig-footer-text').value = state.context.footerText || '';
+  $('#ig-footer-text').value = htmlToPlainLines(state.context.footerText || '');
   $('#ig-show-footer').checked = Boolean(state.context.showFooter);
   $('#ig-show-pagenum').checked = Boolean(state.context.showPageNumbers);
   $('#ig-break-terms').checked = Boolean(state.context.breakBeforeTerms);
@@ -1670,16 +2066,16 @@ function syncSimpleInputsFromState() {
 
   // Signature
   $('#ig-sig-show').checked = Boolean(state.signature.show);
-  $('#ig-sig-for').value = state.signature.forLabel || '';
-  $('#ig-sig-title').value = state.signature.signatoryTitle || '';
+  $('#ig-sig-for').value = htmlToPlainLines(state.signature.forLabel || '');
+  $('#ig-sig-title').value = htmlToPlainLines(state.signature.signatoryTitle || '');
   $('#ig-sig-align').value = state.signature.align || 'right';
-  $('#ig-sig-date').value = state.signature.dateText || '';
+  $('#ig-sig-date').value = htmlToPlainLines(state.signature.dateText || '');
   $('#ig-sig-height').value = state.signature.imageHeight || 48;
   $('#ig-sig-height-val').textContent = String(state.signature.imageHeight || 48);
-  $('#ig-sig-typed').value = state.signature.typedSignature || '';
+  $('#ig-sig-typed').value = htmlToPlainLines(state.signature.typedSignature || '');
   $('#ig-sig2-show').checked = Boolean(state.signature.secondSignatory?.show);
-  $('#ig-sig2-label').value = state.signature.secondSignatory?.label || '';
-  $('#ig-sig2-title').value = state.signature.secondSignatory?.title || '';
+  $('#ig-sig2-label').value = htmlToPlainLines(state.signature.secondSignatory?.label || '');
+  $('#ig-sig2-title').value = htmlToPlainLines(state.signature.secondSignatory?.title || '');
 
   // Design & Typography
   const a = state.appearance;
@@ -1947,7 +2343,7 @@ function bindStudioControls() {
 
   $('#ig-sample-po-btn').addEventListener('click', () => {
     switchTemplate('po');
-    toast('Loaded Kamtron Office 365 A3 Purchase Order');
+    toast('Loaded Sample Office 365 A3 Purchase Order');
   });
 
   // Upload PDF / DOCX / DOC
@@ -2382,6 +2778,177 @@ function bindStudioControls() {
   }
   $('#ig-dock-upload-btn')?.addEventListener('click', () => $('#ig-file-input')?.click());
   $('#ig-dock-pdf-btn')?.addEventListener('click', () => $('#ig-download-pdf-btn')?.click());
+
+  // === Custom Blocks & Images Insert Actions ===
+  const addTextBlock = () => {
+    pushUndoSnapshot();
+    state.customBlocks = state.customBlocks || [];
+    state.customBlocks.push({
+      id: uid('cblk'),
+      kind: 'text',
+      title: 'Additional Information',
+      bodyHtml: 'Click here to type custom text, bank details, or notes. Select any text to format Bold, Italic, Color, Font & Size.',
+    });
+    saveStateToStorage();
+    renderCustomBlocksList();
+    renderPreview(true);
+    toast('Added Text Block');
+  };
+
+  const addTableBlock = () => {
+    pushUndoSnapshot();
+    state.customBlocks = state.customBlocks || [];
+    const c1 = uid('ccol');
+    const c2 = uid('ccol');
+    const c3 = uid('ccol');
+    state.customBlocks.push({
+      id: uid('ctbl'),
+      kind: 'table',
+      title: 'Additional Schedule / Details',
+      columns: [
+        { id: c1, label: 'Particulars', align: 'left' },
+        { id: c2, label: 'Specification', align: 'left' },
+        { id: c3, label: 'Remarks', align: 'right' },
+      ],
+      rows: [
+        { id: uid('crow'), cells: { [c1]: 'Delivery Timeline', [c2]: 'Within 7 Working Days', [c3]: 'Confirmed' } },
+        { id: uid('crow'), cells: { [c1]: 'Support SLA', [c2]: '24×7 Email & Phone', [c3]: 'Included' } },
+      ],
+    });
+    saveStateToStorage();
+    renderCustomBlocksList();
+    renderPreview(true);
+    toast('Added Table Block');
+  };
+
+  const triggerAddImage = () => $('#ig-custom-image-input')?.click();
+
+  $('#ig-add-image-btn')?.addEventListener('click', triggerAddImage);
+  $('#ig-bar-add-img')?.addEventListener('click', triggerAddImage);
+  $('#ig-add-text-block-btn')?.addEventListener('click', addTextBlock);
+  $('#ig-bar-add-text')?.addEventListener('click', addTextBlock);
+  $('#ig-add-table-block-btn')?.addEventListener('click', addTableBlock);
+  $('#ig-bar-add-table')?.addEventListener('click', addTableBlock);
+
+  $('#ig-custom-image-input')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    readImageAsDataUrl(file, (url) => {
+      pushUndoSnapshot();
+      state.customBlocks = state.customBlocks || [];
+      const newImg = {
+        id: uid('cimg'),
+        kind: 'image',
+        name: file?.name || 'Image',
+        dataUrl: url,
+        wrapMode: 'above',
+        x: 440,
+        y: 160,
+        width: 170,
+        opacity: 100,
+        borderRadius: 4,
+        pageIndex: 0,
+      };
+      state.customBlocks.push(newImg);
+      selectedImageId = newImg.id;
+      saveStateToStorage();
+      renderCustomBlocksList();
+      renderPreview(true);
+      toast('Image added — drag to move or use corner handles to resize');
+    });
+    e.target.value = '';
+  });
+}
+
+function initPreviewImageInteractions() {
+  const container = $('#ig-pages-container');
+  let dragState = null;
+
+  container.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.ig-img-hud')) return;
+
+    const handle = e.target.closest('.ig-resize-handle');
+    const imgBox = e.target.closest('.doc-img-box');
+
+    if (!imgBox) {
+      if (selectedImageId && !e.target.closest('.ig-img-hud')) {
+        selectedImageId = null;
+        container.querySelectorAll('.doc-img-box.is-selected').forEach((n) => n.classList.remove('is-selected'));
+      }
+      return;
+    }
+
+    const imgId = imgBox.dataset.imgId;
+    const item = (state.customBlocks || []).find((b) => b.id === imgId);
+    if (!item) return;
+
+    if (selectedImageId !== imgId) {
+      selectedImageId = imgId;
+      container.querySelectorAll('.doc-img-box.is-selected').forEach((n) => n.classList.remove('is-selected'));
+      imgBox.classList.add('is-selected');
+    }
+
+    const scale = computeEffectiveScale();
+    if (handle) {
+      e.preventDefault();
+      e.stopPropagation();
+      pushUndoSnapshot();
+      dragState = {
+        mode: 'resize',
+        dir: handle.dataset.resizeDir,
+        item,
+        el: imgBox,
+        startX: e.clientX,
+        startW: item.width || 160,
+        startLeft: item.x ?? 420,
+        scale,
+      };
+      imgBox.setPointerCapture?.(e.pointerId);
+    } else if (item.wrapMode === 'above' || item.wrapMode === 'behind') {
+      e.preventDefault();
+      pushUndoSnapshot();
+      dragState = {
+        mode: 'move',
+        item,
+        el: imgBox,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: item.x ?? 420,
+        origY: item.y ?? 160,
+        scale,
+      };
+      imgBox.setPointerCapture?.(e.pointerId);
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!dragState) return;
+    const dx = (e.clientX - dragState.startX) / dragState.scale;
+    const dy = (e.clientY - dragState.startY) / dragState.scale;
+
+    if (dragState.mode === 'move') {
+      dragState.item.x = Math.round(Math.max(-40, Math.min(720, dragState.origX + dx)));
+      dragState.item.y = Math.round(Math.max(-20, Math.min(1040, dragState.origY + dy)));
+      dragState.el.style.left = `${dragState.item.x}px`;
+      dragState.el.style.top = `${dragState.item.y}px`;
+    } else if (dragState.mode === 'resize') {
+      const sign = (dragState.dir === 'nw' || dragState.dir === 'sw') ? -1 : 1;
+      const nextW = Math.round(Math.max(40, Math.min(720, dragState.startW + sign * dx)));
+      dragState.item.width = nextW;
+      dragState.el.style.width = `${nextW}px`;
+      if (sign === -1 && (dragState.item.wrapMode === 'above' || dragState.item.wrapMode === 'behind')) {
+        const nextLeft = Math.round(dragState.startLeft + (dragState.startW - nextW));
+        dragState.item.x = nextLeft;
+        dragState.el.style.left = `${nextLeft}px`;
+      }
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!dragState) return;
+    dragState = null;
+    saveStateToStorage();
+    renderCustomBlocksList();
+  });
 }
 
 // === Boot ===
@@ -2389,6 +2956,7 @@ syncAllControlsFromState();
 bindStudioControls();
 bindPreviewInlineEvents();
 bindInlineFormattingToolbar();
+initPreviewImageInteractions();
 initSignaturePad();
 updateUndoRedoButtons();
 renderPreview();

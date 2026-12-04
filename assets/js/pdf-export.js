@@ -71,7 +71,8 @@ async function renderPageNodeToJpegBytes(pageNode, cssText) {
   clone.style.height = '1123px';
   clone.style.minHeight = '1123px';
   clone.style.maxHeight = '1123px';
-  clone.querySelectorAll('.a4-page__chrome, .a4-page__badge').forEach((n) => n.remove());
+  clone.querySelectorAll('.a4-page__chrome, .a4-page__badge, .ig-resize-handle, .ig-img-hud, .doc-sig-edit-chip').forEach((n) => n.remove());
+  clone.querySelectorAll('.doc-img-box.is-selected').forEach((n) => n.classList.remove('is-selected'));
   clone.querySelectorAll('[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
 
   for (const img of Array.from(clone.querySelectorAll('img'))) {
